@@ -785,6 +785,14 @@ enum DebugRemote {
             } else {
                 workspace?.togglePalette()
             }
+        case "inspector":
+            // inspector [outline|calendar]: opens the inspector, on that tab if one is named.
+            switch argument {
+            case "outline": workspace?.inspectorTab = .outline
+            case "calendar": workspace?.inspectorTab = .calendar
+            default: break
+            }
+            workspace?.isOutlineVisible = true
         case "search":
             // search <text>: what ⌘K finds for it, once the search in the background is done.
             if let session = workspace?.paletteSearch {

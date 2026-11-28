@@ -129,6 +129,12 @@ public final class Workspace: NSObject {
     var isOutlineVisible = UserDefaults.standard.object(forKey: "showsOutline") as? Bool ?? Workspace.showsOutlineAtFirst {
         didSet { UserDefaults.standard.set(isOutlineVisible, forKey: "showsOutline") }
     }
+    /// The inspector's panels on the Mac: the outline, and the calendar of the dates the notes carry.
+    enum InspectorTab: String { case outline, calendar }
+    /// Which of them the inspector shows. The iPad's inspector has the outline alone, so it never reads this.
+    var inspectorTab: InspectorTab = InspectorTab(rawValue: UserDefaults.standard.string(forKey: "inspectorTab") ?? "") ?? .outline {
+        didSet { UserDefaults.standard.set(inspectorTab.rawValue, forKey: "inspectorTab") }
+    }
     /// The outline as the window shows it: To-dos has none, so the inspector makes way for it and comes back with the
     /// next note.
     var showsOutline: Bool {

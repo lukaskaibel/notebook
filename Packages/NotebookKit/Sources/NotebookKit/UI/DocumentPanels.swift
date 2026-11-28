@@ -42,6 +42,33 @@ struct EmptyState: View {
     }
 }
 
+#if os(macOS)
+/// The Mac inspector: either the note's outline or the calendar of the dates the notes carry. Which one it last showed
+/// is remembered. The iPad's inspector has the outline alone, so it asks for `OutlinePanel` directly.
+struct InspectorPanel: View {
+    @Bindable var workspace: Workspace
+
+    var body: some View {
+        VStack(spacing: 0) {
+            Picker("Inspector", selection: $workspace.inspectorTab) {
+                Text("Outline").tag(Workspace.InspectorTab.outline)
+                Text("Calendar").tag(Workspace.InspectorTab.calendar)
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .padding(.horizontal, 12)
+            .padding(.top, 10)
+            .padding(.bottom, 4)
+
+            switch workspace.inspectorTab {
+            case .outline: OutlinePanel(workspace: workspace, showsHeader: false)
+            case .calendar: CalendarPanel(workspace: workspace)
+            }
+        }
+    }
+}
+#endif
+
 /// The inspector: the note's headings, the one you are reading selected, and how long the note is.
 struct OutlinePanel: View {
     let workspace: Workspace

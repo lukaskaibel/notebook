@@ -136,6 +136,10 @@ for theme in dark light; do
   say "open Inbox/Errands.md"; sleep 1.2
   say "remindtodo plasters"; sleep 3; shot "todo-reminder-$theme"
   say "remindme close"; sleep 0.5
+  # The month in the inspector beside the errands: a dot on each day with an open to-do, today ringed, and today's
+  # to-dos listed under the month.
+  say "inspector calendar"; sleep 1.5; shot "calendar-$theme"
+  say "inspector outline"; sleep 0.5
 
   say "open Personal/Weekend.md"; sleep 1.5
   rm -f "$raw/typing-$theme.mov"
