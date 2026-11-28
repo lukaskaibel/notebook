@@ -126,9 +126,20 @@ public struct NotebookScene: Scene {
                 Button {
                     workspace.inMainWindow { withAnimation(Theme.spring) { workspace.isOutlineVisible.toggle() } }
                 } label: {
-                    Label(workspace.isOutlineVisible ? "Hide Outline" : "Show Outline", systemImage: "sidebar.right")
+                    Label(workspace.isOutlineVisible ? "Hide Inspector" : "Show Inspector", systemImage: "sidebar.right")
                 }
                 .keyboardShortcut("i", modifiers: [.command, .control])
+                .disabled(workspace.locations.isEmpty || workspace.showsTodos || workspace.showsFavorites)
+                Button {
+                    workspace.inMainWindow {
+                        withAnimation(Theme.spring) {
+                            workspace.inspectorTab = .calendar
+                            workspace.isOutlineVisible = true
+                        }
+                    }
+                } label: {
+                    Label("Show Calendar", systemImage: "calendar")
+                }
                 .disabled(workspace.locations.isEmpty || workspace.showsTodos || workspace.showsFavorites)
                 Divider()
                 SortByPicker(folder: workspace.folderInView)

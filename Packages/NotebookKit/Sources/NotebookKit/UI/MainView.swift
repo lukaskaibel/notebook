@@ -50,8 +50,9 @@ struct MainView: View {
         // the top of the window as the sidebar does, the toolbar ends at its edge, and its button sits above it. Closed,
         // the button stays at the end of the toolbar.
         .inspector(isPresented: $workspace.showsOutline) {
-            OutlinePanel(workspace: workspace)
-                .inspectorColumnWidth(min: 200, ideal: 200, max: 360)
+            InspectorPanel(workspace: workspace)
+                // Wide enough for seven weekday columns; the note gives the inspector none of its slack.
+                .inspectorColumnWidth(min: 220, ideal: 260, max: 360)
                 .toolbar { OutlineToolbar(workspace: workspace) }
         }
         .navigationTitle(workspace.currentTitle)
@@ -195,9 +196,9 @@ struct OutlineToolbar: ToolbarContent {
                 Button {
                     withAnimation(Theme.spring) { workspace.isOutlineVisible.toggle() }
                 } label: {
-                    Label(workspace.isOutlineVisible ? "Hide Outline" : "Show Outline", systemImage: "sidebar.right")
+                    Label(workspace.isOutlineVisible ? "Hide Inspector" : "Show Inspector", systemImage: "sidebar.right")
                 }
-                .help(workspace.isOutlineVisible ? "Hide outline (⌃⌘I)" : "Show outline (⌃⌘I)")
+                .help(workspace.isOutlineVisible ? "Hide inspector (⌃⌘I)" : "Show inspector (⌃⌘I)")
             }
         }
     }

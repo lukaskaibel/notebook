@@ -271,7 +271,7 @@ hidden folders stay out of Spotlight, and it follows as you write, rename, move 
 ⌘K opens a field over the window, as Spotlight does; on the Mac it is what Search at the top of the sidebar opens. It
 finds everything search finds, and runs what the menus do:
 for the note that is open (rename it, move it, duplicate it, set a reminder, draw, export, print, move it to the
-Trash), the text styles, a new note or folder, back and forward, the sidebar and outline, the text size, the typeface,
+Trash), the text styles, a new note or folder, back and forward, the sidebar, the inspector and its calendar, the text size, the typeface,
 and Settings, each with the keys that do it without ⌘K. Type a few letters of a command, or `>` first to see only
 commands. Move To… lists the folders as you type their names. The arrow keys and Return pick, Escape closes. On an iPad
 with a keyboard, ⌘K works the same.
@@ -379,6 +379,20 @@ in To-dos to mark it in progress or cancelled.
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="Design/screenshots/todo-reminder-dark.webp">
   <img alt="The note Errands, its to-dos followed by pills: Yesterday in red, Today with a time, the pharmacy at Rosenthaler Platz and a day next month on Renew the passport, which is half done, with a sub-to-do ticked and one not under it; every week and Today on Water the plants; Sell the old bike is cancelled, grey and struck through. Remind Me is open for Buy plasters, with Date and Time off and Location on: the pharmacy on a map with the circle around it, and Arriving or Leaving" src="Design/screenshots/todo-reminder-light.webp">
+</picture>
+
+### A month in the inspector
+
+On the Mac, the inspector has a Calendar tab next to the outline: this month, with a dot on every day that has an open
+to-do or a note reminder, and today ringed. `‹` and `›` go through the months, Today jumps back. Click a day and its
+to-dos and reminders are listed under the month: tick one and it is ticked in its note, click its words and the note
+opens at it. Drag a to-do from To-dos, or from that list, onto another day and its date moves in its note — `📅` says the
+new day, a time it had stays, and Undo (⌘Z) gives the old day back. Show Calendar in the View menu, or in ⌘K, opens the
+tab. It shows the dates your notes carry, not the events of the Calendar app.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="Design/screenshots/calendar-dark.webp">
+  <img alt="The note Errands open in the window with its to-dos and their date pills, and the inspector on the right on its Calendar tab: the month with today ringed and a dot under the days that have a to-do, its name with ‹, › and Today above the weekday initials, and under it today's two to-dos, each with a circle to tick it and the note it is in" src="Design/screenshots/calendar-light.webp">
 </picture>
 
 ### Remind me of a note
@@ -608,6 +622,9 @@ screens.
   you tick it, as the plugin does. Add a to-do in To-dos without a note, as in Reminders, and move it into a note
   later. Show To-dos in a folder's menu lists only what is in that folder and the folders in it. Settings turns To-dos
   off.
+- **A month of them (Mac).** The inspector's Calendar tab shows the month, a dot on each day with an open to-do or a note
+  reminder and today ringed, the picked day's rows under it, and a drop on another day moves the to-do there, keeping a
+  time it had. Outline and Calendar are its two tabs; on iPhone and iPad the inspector has the outline alone.
 - **Reminders.** Remind Me… brings a note or a to-do back at a time you choose, picked or typed in a few words ("friday
   evening", "in 3 weeks"), or when you arrive at or leave a place, with a notification of its first points or the
   to-do's notes that gets through a Focus. A note's reminder follows it when you rename or move it in Notebook, goes
@@ -872,7 +889,7 @@ exported it rather than when you wrote it.
 | ⌘[ and ⌘], or swipe between pages | Back and forward; the swipe follows System Settings, as in Safari |
 | ⌘O | Open a Markdown file in a window of its own, or a folder in the sidebar |
 | ⌃⌘S | Show or hide the sidebar |
-| ⌃⌘I | Show or hide the outline |
+| ⌃⌘I | Show or hide the inspector (Outline and Calendar) |
 | ⇧⌘. | Show or hide hidden folders |
 | ⌘+, ⌘− and ⌘0 | Bigger, smaller and actual text size |
 | ⌥⌘E | Export as PDF |
@@ -999,6 +1016,8 @@ Planned, and not built yet:
 - **Reminders when a calendar event starts,** and on the iPhone a Live Activity that keeps the note on the Lock Screen.
   A reminder set on another device reaches an iPhone or iPad the next time Notebook runs there or gets time in the
   background. Reminders of notes don't repeat, and a Mac doesn't remind you at places.
+- **The inspector's calendar** has only the dates your notes carry: the events of the Calendar app aren't in it, and a
+  day is a list rather than a timeline, so nothing sits at an hour of the day and nothing is blocked out.
 - Footnotes are styled but don't jump to their text.
 - **AsciiDoc:** PlantUML and other diagrams show as their source (only Mermaid is drawn, as in Markdown), `{name}`
   attribute references show as written, conditionals (`ifdef::`) aren't evaluated, and an included file shows as a

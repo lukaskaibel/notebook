@@ -194,10 +194,25 @@ extension Workspace {
                                        keys: ["⌃", "⌘", "S"]) { [self] in
                 withAnimation(Theme.spring) { isSidebarVisible.toggle() }
             })
-            list.append(PaletteCommand(id: "outline", title: isOutlineVisible ? "Hide Outline" : "Show Outline", symbol: "sidebar.right", section: view,
+            // The iPad's inspector has the outline alone, so only the Mac's is named for what it now holds.
+            #if os(macOS)
+            let inspector = isOutlineVisible ? "Hide Inspector" : "Show Inspector"
+            #else
+            let inspector = isOutlineVisible ? "Hide Outline" : "Show Outline"
+            #endif
+            list.append(PaletteCommand(id: "outline", title: inspector, symbol: "sidebar.right", section: view,
                                        keys: ["⌃", "⌘", "I"], keywords: ["inspector", "headings"]) { [self] in
                 withAnimation(Theme.spring) { isOutlineVisible.toggle() }
             })
+            #if os(macOS)
+            list.append(PaletteCommand(id: "calendar", title: "Show Calendar", symbol: "calendar", section: view,
+                                       keywords: ["inspector", "month", "schedule", "dates"]) { [self] in
+                withAnimation(Theme.spring) {
+                    inspectorTab = .calendar
+                    isOutlineVisible = true
+                }
+            })
+            #endif
         }
         if hasHiddenFolders {
             list.append(PaletteCommand(id: "hidden", title: showsAllHiddenFolders ? "Hide Hidden Folders" : "Show Hidden Folders",
