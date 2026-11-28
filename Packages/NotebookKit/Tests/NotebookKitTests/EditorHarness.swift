@@ -12,6 +12,8 @@ final class EditorHarness: NSObject, EditorControllerDelegate {
     /// The lines of the to-dos whose Remind Me was asked for.
     var todoReminders: [Int] = []
     var notes: [String: URL] = [:]
+    /// The file of the note, as the app tells the editor: nil in most tests, where nothing is written to a file.
+    var noteURL: URL?
     /// The names the title gave the note, as it was left or set.
     var committedTitles: [String] = []
 
@@ -182,6 +184,7 @@ final class EditorHarness: NSObject, EditorControllerDelegate {
     }
     func editor(_ editor: EditorController, resolve target: String) -> URL? { notes[target.lowercased()] }
     func editorNoteName(_ editor: EditorController) -> String { "Kyoto trip" }
+    func editorNoteURL(_ editor: EditorController) -> URL? { noteURL }
     func editor(_ editor: EditorController, showTodoReminderOnLine line: Int, part: TodoPart) { todoReminders.append(line) }
 
     private func writeSampleImage(to url: URL) {

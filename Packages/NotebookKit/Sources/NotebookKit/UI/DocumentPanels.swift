@@ -49,20 +49,26 @@ struct InspectorPanel: View {
     @Bindable var workspace: Workspace
 
     var body: some View {
-        VStack(spacing: 0) {
-            Picker("Inspector", selection: $workspace.inspectorTab) {
-                Text("Outline").tag(Workspace.InspectorTab.outline)
-                Text("Calendar").tag(Workspace.InspectorTab.calendar)
-            }
-            .pickerStyle(.segmented)
-            .labelsHidden()
-            .padding(.horizontal, 12)
-            .padding(.top, 10)
-            .padding(.bottom, 4)
+        // With To-dos in front there is no note to outline, so the month is the whole inspector: the segment control
+        // would only offer a panel that has nothing in it.
+        if workspace.showsTodos {
+            CalendarPanel(workspace: workspace)
+        } else {
+            VStack(spacing: 0) {
+                Picker("Inspector", selection: $workspace.inspectorTab) {
+                    Text("Outline").tag(Workspace.InspectorTab.outline)
+                    Text("Calendar").tag(Workspace.InspectorTab.calendar)
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .padding(.horizontal, 12)
+                .padding(.top, 10)
+                .padding(.bottom, 4)
 
-            switch workspace.inspectorTab {
-            case .outline: OutlinePanel(workspace: workspace, showsHeader: false)
-            case .calendar: CalendarPanel(workspace: workspace)
+                switch workspace.inspectorTab {
+                case .outline: OutlinePanel(workspace: workspace, showsHeader: false)
+                case .calendar: CalendarPanel(workspace: workspace)
+                }
             }
         }
     }

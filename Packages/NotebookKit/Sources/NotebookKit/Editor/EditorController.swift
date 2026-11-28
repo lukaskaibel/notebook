@@ -35,6 +35,9 @@ public protocol EditorControllerDelegate: AnyObject {
     func editor(_ editor: EditorController, linkTo url: URL) -> FileLink?
     /// The note's name, used to name pictures pasted into it.
     func editorNoteName(_ editor: EditorController) -> String
+    /// The file of the note the editor shows, so a to-do dragged out of it says which note to change. Nil for text
+    /// with no note of its own, such as a preview, which can't be written to.
+    func editorNoteURL(_ editor: EditorController) -> URL?
     /// The headings or the word count changed.
     func editorOutlineDidChange(_ editor: EditorController)
     /// You scrolled: into another section, or the title out of view.
@@ -73,6 +76,7 @@ public extension EditorControllerDelegate {
     func editorShowReminder(_ editor: EditorController) {}
     func editor(_ editor: EditorController, showTodoReminderOnLine line: Int, part: TodoPart) {}
     func editor(_ editor: EditorController, tickedRepeatingTodo source: String, line: Int, next: String) {}
+    func editorNoteURL(_ editor: EditorController) -> URL? { nil }
     func editor(_ editor: EditorController, mayWriteIn folder: URL) -> Bool { true }
     func editor(_ editor: EditorController, linkTo url: URL) -> FileLink? { nil }
     #if os(iOS)

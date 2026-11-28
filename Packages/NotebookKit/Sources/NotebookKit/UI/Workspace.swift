@@ -138,11 +138,11 @@ public final class Workspace: NSObject {
     var inspectorTab: InspectorTab = InspectorTab(rawValue: UserDefaults.standard.string(forKey: "inspectorTab") ?? "") ?? .outline {
         didSet { UserDefaults.standard.set(inspectorTab.rawValue, forKey: "inspectorTab") }
     }
-    /// The outline as the window shows it: To-dos has none, so the inspector makes way for it and comes back with the
-    /// next note.
+    /// The inspector as the window shows it: Favorites has nothing for it to show, so it makes way there and comes back
+    /// with the next note. To-dos keeps it, since its calendar is where a to-do is dropped on a day.
     var showsOutline: Bool {
-        get { isOutlineVisible && !showsTodos && !showsFavorites }
-        set { if !showsTodos, !showsFavorites { isOutlineVisible = newValue } }
+        get { isOutlineVisible && !showsFavorites }
+        set { if !showsFavorites { isOutlineVisible = newValue } }
     }
     #if os(macOS)
     private static let showsOutlineAtFirst = true
@@ -3121,6 +3121,10 @@ extension Workspace: EditorControllerDelegate {
 
     public func editorNoteName(_ editor: EditorController) -> String {
         currentURL?.deletingPathExtension().lastPathComponent ?? "Note"
+    }
+
+    public func editorNoteURL(_ editor: EditorController) -> URL? {
+        note?.url
     }
 
     public func editorShowReminder(_ editor: EditorController) {

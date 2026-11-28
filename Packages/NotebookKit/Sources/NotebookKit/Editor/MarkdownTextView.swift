@@ -320,6 +320,17 @@ final class MarkdownTextView: NSTextView {
         return super.writeSelection(to: pboard, type: type)
     }
 
+    /// Dragging an open to-do's line out of the note carries, besides its text, the id the inspector's calendar moves
+    /// it by: dropped on a day, the note gets that date. The extra item is added after the text, so an app that takes
+    /// the dragged text as a string still gets the note's words, and a drag that isn't a to-do is an ordinary text drag.
+    override func beginDraggingSession(with items: [NSDraggingItem], event: NSEvent, source: NSDraggingSource) -> NSDraggingSession {
+        var items = items
+        if source === self, let id = controller?.todoDragID(for: selectedRange()) {
+            items.append(NSDraggingItem(pasteboardWriter: NSString(string: id)))
+        }
+        return super.beginDraggingSession(with: items, event: event, source: source)
+    }
+
     override func dragOperation(for dragInfo: NSDraggingInfo, type: NSPasteboard.PasteboardType) -> NSDragOperation {
         controller?.dropOperation(for: dragInfo) ?? super.dragOperation(for: dragInfo, type: type)
     }

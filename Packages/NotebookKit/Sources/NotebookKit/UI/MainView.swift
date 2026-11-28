@@ -190,7 +190,7 @@ struct OutlineToolbar: ToolbarContent {
     let workspace: Workspace
 
     var body: some ToolbarContent {
-        if !workspace.showsTodos, !workspace.showsFavorites {
+        if !workspace.showsFavorites {
             ToolbarSpacer(.flexible)
             ToolbarItem {
                 Button {

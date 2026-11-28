@@ -28,10 +28,11 @@ stays ink, and sharp, in Preview and Files.
 
 - On the Mac, the inspector has two tabs: **Outline** as before, and **Calendar** — this month with a dot on every day
   that has an open to-do or a note reminder and today ringed, `‹` and `›` and Today to move through it, and the picked
-  day's to-dos and reminders listed under it, ticked or opened from there. Drag a to-do from To-dos, or from that list,
-  onto another day and its date moves in its note, keeping the time it had; ⌘Z puts the old date back. The View menu and
-  ⌘K have Show Calendar, and the button, the menu and ⌘K now say Inspector, since the inspector holds more than the
-  outline. It shows the dates your notes carry, not your Calendar app's events.
+  day's to-dos and reminders listed under it, ticked or opened from there. On the To-dos page the inspector shows the
+  month by itself, beside the list. Drag a to-do from To-dos, from that list, or from its line in the note, onto another
+  day and its date moves in its note, keeping the time it had; ⌘Z puts the old date back. The View menu and ⌘K have
+  Show Calendar, and the button, the menu and ⌘K now say Inspector, since the inspector holds more than the outline. It
+  shows the dates your notes carry, not your Calendar app's events.
 - Deleting a note with something in it now asks first, on the Mac, iPhone and iPad, from a menu, a swipe, ⌘⌫ or ⌘K, and
   the note stays where it is until you answer. An empty note, or one with only spaces, goes right away as before, and
   so does a handwritten note with nothing on its page. Turn off Ask before deleting notes in Settings to delete every
