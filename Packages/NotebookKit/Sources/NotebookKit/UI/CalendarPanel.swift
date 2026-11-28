@@ -125,16 +125,23 @@ struct CalendarPanel: View {
         return workspace.todos.items.map(TodoRow.todo) + notes.map(TodoRow.note)
     }
 
-    /// To-dos' ids among what was dropped: each row moves to `day`, keeping its time. Anything else does nothing.
+    /// To-dos' ids among what was dropped: each row moves to `day`, keeping its time, and so does a task dragged out
+    /// of its note, whose id names its line rather than a row. Anything else does nothing.
     private func move(_ items: [String], to day: Date, in rows: [TodoRow]) -> Bool {
+        let day = Calendar.current.startOfDay(for: day)
         let onDay = Set(CalendarMonth.rows(on: day, from: rows).map(\.id))
         var moved = false
         for item in items {
-            guard let row = CalendarMonth.row(matching: item, in: rows), !onDay.contains(row.id) else { continue }
-            workspace.move(row, to: Calendar.current.startOfDay(for: day))
-            moved = true
+            if let row = CalendarMonth.row(matching: item, in: rows) {
+                guard !onDay.contains(row.id) else { continue }
+                workspace.move(row, to: day)
+                moved = true
+            } else if let todo = CalendarMonth.reference(matching: item) {
+                workspace.moveTodo(todo, to: day)
+                moved = true
+            }
         }
-        if moved { select(Calendar.current.startOfDay(for: day)) }
+        if moved { select(day) }
         return moved
     }
 }

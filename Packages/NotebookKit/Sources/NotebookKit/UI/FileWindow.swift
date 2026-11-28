@@ -343,6 +343,10 @@ final class FileWindowController: NSWindowController, NSWindowDelegate, EditorCo
     func editorNoteName(_ editor: EditorController) -> String {
         url.deletingPathExtension().lastPathComponent
     }
+
+    func editorNoteURL(_ editor: EditorController) -> URL? {
+        url
+    }
 }
 
 /// SwiftUI over AppKit that clicks and scrolling go through.

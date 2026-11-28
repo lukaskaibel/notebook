@@ -15,6 +15,16 @@ extension EditorController {
         return (nsText.substring(with: line.range), schedule.due, schedule.place, item.checked)
     }
 
+    /// What dragging the words of an open to-do carries besides its text: the id To-dos and the inspector's calendar
+    /// move a to-do by, made here from the line as the note has it now, so a task just typed can be planned too. Nil
+    /// unless the dragged text lies in one to-do's line, that to-do is still open, and the note has a file to write to.
+    func todoDragID(for range: NSRange) -> String? {
+        guard range.length > 0, let url = delegate?.editorNoteURL(self) else { return nil }
+        let line = document.lineIndex(containing: range.location)
+        guard document.lineIndex(containing: range.upperBound - 1) == line, let todo = todo(onLine: line), !todo.done else { return nil }
+        return TodosView.dragPrefix + TodoReference(url: url, line: line, source: todo.source).id
+    }
+
     /// The line the to-do is on now: `line` if it still says `source`, else the nearest one that does.
     func todoLine(_ source: String, near line: Int) -> Int? {
         Todos.find(source, near: line, in: document, string: nsText)

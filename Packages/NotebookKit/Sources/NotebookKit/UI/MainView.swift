@@ -175,7 +175,8 @@ struct DocumentToolbar: ToolbarContent {
                 Button { workspace.newTodoRequest += 1 } label: { Label("New To-do", systemImage: "plus") }
                     .help("New to-do for today")
             }
-        } else if !workspace.showsFavorites {
+        }
+        if !workspace.showsFavorites {
             ToolbarSpacer(.fixed)
             ToolbarItem {
                 Button {

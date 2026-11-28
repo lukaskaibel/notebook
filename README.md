@@ -368,7 +368,7 @@ in To-dos to mark it in progress or cancelled.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="Design/screenshots/todos-dark.webp">
-  <img alt="The To-dos tile selected at the top of the sidebar, with 4 on it, next to Favorites and above Recent's cards. The list shows Overdue with Return the library books from yesterday in red; Today with Water the plants, every week, Pick up the dry cleaning at a time later in the day, its two notes under it, and Send the map to Mia later still, then New To-do; Tomorrow with Book a table for Saturday, in no note, the note Questions for Dr. Weber and Market shopping, with its sub-to-dos Tomatoes and basil, Burrata and Bags, ticked, under it. Each row has a circle to tick it and the note it is in" src="Design/screenshots/todos-light.webp">
+  <img alt="The To-dos tile selected at the top of the sidebar, with 4 on it, next to Favorites and above Recent's cards. The list shows Overdue with Return the library books from yesterday in red; Today with Water the plants, every week, Pick up the dry cleaning at a time later in the day, its two notes under it, and Send the map to Mia later still, then New To-do; Tomorrow with Book a table for Saturday, in no note, the note Questions for Dr. Weber and Market shopping, with its sub-to-dos Tomatoes and basil, Burrata and Bags, ticked, under it. Each row has a circle to tick it and the note it is in. The inspector on the right shows the month, today ringed and a dot under the days that have an open to-do" src="Design/screenshots/todos-light.webp">
 </picture>
 
 <picture>
@@ -386,13 +386,14 @@ in To-dos to mark it in progress or cancelled.
 On the Mac, the inspector has a Calendar tab next to the outline: this month, with a dot on every day that has an open
 to-do or a note reminder, and today ringed. `‹` and `›` go through the months, Today jumps back. Click a day and its
 to-dos and reminders are listed under the month: tick one and it is ticked in its note, click its words and the note
-opens at it. Drag a to-do from To-dos, or from that list, onto another day and its date moves in its note — `📅` says the
-new day, a time it had stays, and Undo (⌘Z) gives the old day back. Show Calendar in the View menu, or in ⌘K, opens the
+opens at it. On the To-dos page the month is the whole inspector, beside the list. Drag a to-do from To-dos, from that
+list, or from its line in the note, onto another day and its date moves in its note — `📅` says the new day, a time it
+had stays, and Undo (⌘Z) gives the old day back. Show Calendar in the View menu, or in ⌘K, opens the
 tab. It shows the dates your notes carry, not the events of the Calendar app.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="Design/screenshots/calendar-dark.webp">
-  <img alt="The note Errands open in the window with its to-dos and their date pills, and the inspector on the right on its Calendar tab: the month with today ringed and a dot under the days that have a to-do, its name with ‹, › and Today above the weekday initials, and under it today's two to-dos, each with a circle to tick it and the note it is in" src="Design/screenshots/calendar-light.webp">
+  <img alt="The To-dos list open in the window, and the inspector on the right showing the month by itself: today ringed and a dot under the days that have an open to-do, its name with ‹, › and Today above the weekday initials, and under it today's three to-dos, each with a circle to tick it and the note it is in" src="Design/screenshots/calendar-light.webp">
 </picture>
 
 ### Remind me of a note
@@ -503,7 +504,8 @@ folder with how many files are in it. Some of the sidebar's manners come
 from Notion: the row under the pointer gets a soft fill, with ••• for its
 menu and, on a folder, + for a new note in it; a section's name has the same two, and a click on it folds the
 section. The inspector has two tabs: the outline, with the section you're reading marked and a word count, a click on a
-heading scrolling there, and the month of [To-dos](#a-month-in-the-inspector). In Settings › Text you pick the typeface (San Francisco, New York, Rounded or Monospaced,
+heading scrolling there, and the month of [To-dos](#a-month-in-the-inspector), which is the whole inspector while To-dos
+is open. In Settings › Text you pick the typeface (San Francisco, New York, Rounded or Monospaced,
 each shown in itself), the size, the line spacing and the line width; on iPhone and iPad the system's text size makes
 notes larger or smaller on top of that, as it does the text of other apps (not in a PDF or printout). The icon is the cover of a leather notebook, filling the icon with its elastic band and
 a ribbon hanging from the top, and Settings › App Icon makes it yours: pick the leather, the band and the ribbon, and
@@ -624,7 +626,8 @@ screens.
   off.
 - **A month of them (Mac).** The inspector's Calendar tab shows the month, a dot on each day with an open to-do or a note
   reminder and today ringed, the picked day's rows under it, and a drop on another day moves the to-do there, keeping a
-  time it had. Outline and Calendar are its two tabs; on iPhone and iPad the inspector has the outline alone.
+  time it had — from the To-dos list, that day's list, or the to-do's own line in the note. On the To-dos page the month
+  fills the inspector. Outline and Calendar are its two tabs; on iPhone and iPad the inspector has the outline alone.
 - **Reminders.** Remind Me… brings a note or a to-do back at a time you choose, picked or typed in a few words ("friday
   evening", "in 3 weeks"), or when you arrive at or leave a place, with a notification of its first points or the
   to-do's notes that gets through a Focus. A note's reminder follows it when you rename or move it in Notebook, goes

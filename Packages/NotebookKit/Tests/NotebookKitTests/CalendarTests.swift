@@ -141,4 +141,18 @@ final class CalendarTests: XCTestCase {
         XCTAssertNil(CalendarMonth.row(matching: "public.text/whatever", in: rows), "another app's text is not a to-do")
         XCTAssertNil(CalendarMonth.row(matching: TodosView.dragPrefix + "not-a-row", in: rows))
     }
+
+    func testDraggedIdFromANoteNamesItsToDo() throws {
+        // A task dragged out of the note it is written in: the id carries its note, its line and what that line says,
+        // which is what the change is made from, whether or not the list has read that note again since.
+        let source = "- [ ] Buy milk 📅 2026-11-30"
+        let id = TodosView.dragPrefix + TodoReference(url: URL(fileURLWithPath: "/Notes/Errands.md"), line: 4, source: source).id
+        let todo = try XCTUnwrap(CalendarMonth.reference(matching: id))
+        XCTAssertEqual(todo.url.path, "/Notes/Errands.md")
+        XCTAssertEqual(todo.line, 4)
+        XCTAssertEqual(todo.source, source)
+        XCTAssertNil(CalendarMonth.reference(matching: TodosView.dragPrefix + reminderRow(on: nil).id), "a reminded note has no line to move")
+        XCTAssertNil(CalendarMonth.reference(matching: TodosView.dragPrefix + "not-a-reference"), "nor an id without a note, a line and its words")
+        XCTAssertNil(CalendarMonth.reference(matching: "public.text/whatever"), "nor another app's text")
+    }
 }

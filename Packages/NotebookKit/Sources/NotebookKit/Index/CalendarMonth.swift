@@ -63,6 +63,16 @@ struct CalendarMonth {
         return rows.first { $0.id == id }
     }
 
+    /// The to-do a dragged id names, read straight from it: for a task dragged out of the note it is written in, which
+    /// the list may not have caught up with, so it is none of the rows above. Nil for an id that isn't a to-do's — a
+    /// file or plain text, or a reminded note's row.
+    static func reference(matching id: String) -> TodoReference? {
+        guard id.hasPrefix(TodosView.dragPrefix) else { return nil }
+        let parts = String(id.dropFirst(TodosView.dragPrefix.count)).components(separatedBy: "\0")
+        guard parts.count == 3, let line = Int(parts[1]) else { return nil }
+        return TodoReference(url: URL(fileURLWithPath: parts[0]), line: line, source: parts[2])
+    }
+
     /// The day a row belongs to, at its start. Not `TodoRow.date`, which reads a to-do's day in `Calendar.current`:
     /// this has to agree with the calendar the grid was built with.
     private static func dueDay(of row: TodoRow, calendar: Calendar) -> Date? {
