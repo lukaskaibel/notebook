@@ -86,6 +86,19 @@ final class DragAndDropTests: XCTestCase {
         XCTAssertNil(h.editor.todoDragID(for: milk), "text with no note of its own can't be scheduled")
     }
 
+    /// The other half of that drag, on the calendar's side: a text drag carries only its words, so the note's selection
+    /// and those words together name the to-do to move.
+    func testWordsDraggedToTheCalendarNameTheirToDo() throws {
+        let h = EditorHarness("- [ ] Buy milk\n\nPlain words")
+        h.noteURL = h.folder.appendingPathComponent("Errands.md")
+        h.select(h.range(of: "Buy milk"))
+        let id = try XCTUnwrap(h.editor.todoDragID(forDragged: "Buy milk"))
+        XCTAssertEqual(CalendarMonth.reference(matching: id)?.line, 0)
+        XCTAssertNil(h.editor.todoDragID(forDragged: "Sell milk"), "words that are not the selection move nothing")
+        h.select(h.range(of: "Plain words"))
+        XCTAssertNil(h.editor.todoDragID(forDragged: "Plain words"), "and plain words stay just text")
+    }
+
     // MARK: - Dropping in its note
 
     func testAPictureDroppedOnALineGoesBeforeIt() {

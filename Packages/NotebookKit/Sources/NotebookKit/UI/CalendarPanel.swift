@@ -10,6 +10,8 @@ struct CalendarPanel: View {
     /// The month under the grid, and the day whose list is under that, both at a day's start.
     @State private var month = Calendar.current.startOfDay(for: .now)
     @State private var selected = Calendar.current.startOfDay(for: .now)
+    /// True while a drag hovers over the panel outside the day cells, which takes a drop for the picked day.
+    @State private var panelTargeted = false
 
     private var grid: CalendarMonth { CalendarMonth(month: month) }
 
@@ -38,6 +40,17 @@ struct CalendarPanel: View {
             }
             .padding(.horizontal, 12)
             .padding(.bottom, 12)
+        }
+        // The panel stands for the picked day: a drop anywhere in it that is not on a day cell plans what was dragged
+        // for that day, so the pointer does not have to find one. A cell's own drop wins where a cell is, and the panel
+        // only lights up when the cell under the pointer refused the drag or there is no cell there.
+        .background {
+            if panelTargeted { Color.accentColor.opacity(0.10) }
+        }
+        .dropDestination(for: String.self) { items, _ in
+            move(items, to: selected, in: rows)
+        } isTargeted: { targeted in
+            withAnimation(Theme.quick) { panelTargeted = targeted }
         }
     }
 
@@ -125,8 +138,8 @@ struct CalendarPanel: View {
         return workspace.todos.items.map(TodoRow.todo) + notes.map(TodoRow.note)
     }
 
-    /// To-dos' ids among what was dropped: each row moves to `day`, keeping its time, and so does a task dragged out
-    /// of its note, whose id names its line rather than a row. Anything else does nothing.
+    /// What was dropped, by what it names: a To-dos row's id, or the to-do whose words were dragged out of their
+    /// note, keeping the time it had. Anything else does nothing.
     private func move(_ items: [String], to day: Date, in rows: [TodoRow]) -> Bool {
         let day = Calendar.current.startOfDay(for: day)
         let onDay = Set(CalendarMonth.rows(on: day, from: rows).map(\.id))
@@ -136,13 +149,20 @@ struct CalendarPanel: View {
                 guard !onDay.contains(row.id) else { continue }
                 workspace.move(row, to: day)
                 moved = true
-            } else if let todo = CalendarMonth.reference(matching: item) {
+            } else if let todo = reference(of: item) {
                 workspace.moveTodo(todo, to: day)
                 moved = true
             }
         }
         if moved { select(day) }
         return moved
+    }
+
+    /// The to-do an item names: by the id a row of To-dos drags, or by the words of a text drag out of a note — all a
+    /// text drag carries, so the note's own selection is what places them.
+    private func reference(of item: String) -> TodoReference? {
+        if let todo = CalendarMonth.reference(matching: item) { return todo }
+        return workspace.editor.todoDragID(forDragged: item).flatMap(CalendarMonth.reference(matching:))
     }
 }
 

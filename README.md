@@ -387,8 +387,9 @@ On the Mac, the inspector has a Calendar tab next to the outline: this month, wi
 to-do or a note reminder, and today ringed. `‹` and `›` go through the months, Today jumps back. Click a day and its
 to-dos and reminders are listed under the month: tick one and it is ticked in its note, click its words and the note
 opens at it. On the To-dos page the month is the whole inspector, beside the list. Drag a to-do from To-dos, from that
-list, or from its line in the note, onto another day and its date moves in its note — `📅` says the new day, a time it
-had stays, and Undo (⌘Z) gives the old day back. Show Calendar in the View menu, or in ⌘K, opens the
+list, or from its line in the note, onto another day: on its cell in the month, or anywhere else in the calendar, which
+takes the day already picked. Its date moves in its note: `📅` says the new day, a time it had stays, and Undo (⌘Z)
+gives the old day back. Show Calendar in the View menu, or in ⌘K, opens the
 tab. It shows the dates your notes carry, not the events of the Calendar app.
 
 <picture>
@@ -625,9 +626,10 @@ screens.
   later. Show To-dos in a folder's menu lists only what is in that folder and the folders in it. Settings turns To-dos
   off.
 - **A month of them (Mac).** The inspector's Calendar tab shows the month, a dot on each day with an open to-do or a note
-  reminder and today ringed, the picked day's rows under it, and a drop on another day moves the to-do there, keeping a
-  time it had — from the To-dos list, that day's list, or the to-do's own line in the note. On the To-dos page the month
-  fills the inspector. Outline and Calendar are its two tabs; on iPhone and iPad the inspector has the outline alone.
+  reminder and today ringed, and the picked day's rows under it. Dropping a to-do on another day — on its cell in the
+  grid, or anywhere else in the calendar for the day already picked — moves it there, keeping a time it had; it can be
+  dragged from the To-dos list,
+  from that list, or from its own line in the note. On the To-dos page the month fills the inspector. Outline and Calendar are its two tabs; on iPhone and iPad the inspector has the outline alone.
 - **Reminders.** Remind Me… brings a note or a to-do back at a time you choose, picked or typed in a few words ("friday
   evening", "in 3 weeks"), or when you arrive at or leave a place, with a notification of its first points or the
   to-do's notes that gets through a Focus. A note's reminder follows it when you rename or move it in Notebook, goes
