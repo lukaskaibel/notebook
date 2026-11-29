@@ -96,6 +96,14 @@ public struct Location: Identifiable, Codable, Equatable, Sendable {
         HiddenFolders.withoutPrivate(url.standardizedFileURL.path) == HiddenFolders.withoutPrivate(other.standardizedFileURL.path)
     }
 
+    /// Only the app's own Documents/Inbox is reserved by iOS for files opened from other apps. Keep imported
+    /// files there intact, while new notes and previously saved defaults use a writable sibling. An Inbox in
+    /// iCloud Drive or any other chosen folder keeps its name and location.
+    static func noteCreationFolder(_ folder: URL, documents: URL) -> URL {
+        guard isFolder(folder, documents.appendingPathComponent("Inbox", isDirectory: true)) else { return folder }
+        return documents.appendingPathComponent("Notes", isDirectory: true)
+    }
+
     /// What is at a folder's address, looked at without reading the folder. A folder chosen from some apps is a `file`:
     /// Nextcloud on iPhone and iPad keeps each of your files and folders apart from the others and hands other apps a
     /// file for each of its folders, so in the sidebar it would be a folder that stays empty.

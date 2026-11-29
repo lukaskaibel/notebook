@@ -127,20 +127,19 @@ enum FileOperations {
         return String(name.prefix(200))
     }
 
-    /// A new note, and whether its folder had to be made for it (the Inbox, the first time). Markdown unless `syntax`
-    /// says AsciiDoc.
+    /// A new note, and whether its folder had to be made for it (the Inbox, the first time). Markdown unless
+    /// syntax says AsciiDoc. Callers that show a failure use the result so the provider's actual error survives.
     static func createNote(in folder: URL, title: String = "Untitled", text: String = "", syntax: NoteSyntax = .markdown) -> (url: URL, madeFolder: Bool)? {
+        try? createNoteResult(in: folder, title: title, text: text, syntax: syntax).get()
+    }
+
+    static func createNoteResult(in folder: URL, title: String = "Untitled", text: String = "", syntax: NoteSyntax = .markdown) -> Result<(url: URL, madeFolder: Bool), Error> {
         debugWait("made a note in", folder)
-        let madeFolder = !FileManager.default.fileExists(atPath: folder.path)
-        if madeFolder { try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true) }
-        let url = uniqueURL(in: folder, name: fileName(from: title).isEmpty ? "Untitled" : fileName(from: title), extension: syntax.pathExtension)
-        var written = false
-        NSFileCoordinator().coordinate(writingItemAt: url, options: .forReplacing, error: nil) { url in
-            written = (try? Data(text.utf8).write(to: url, options: .atomic)) != nil
+        return Result {
+            let made = try createFile(in: folder, title: title, extension: syntax.pathExtension, data: Data(text.utf8))
+            NoteHistory.shared.made(made.url)
+            return made
         }
-        guard written else { return nil }
-        NoteHistory.shared.made(url)
-        return (url, madeFolder)
     }
 
     /// What a new note in a folder is written in: AsciiDoc where most of the notes already there are, so a folder of
@@ -161,16 +160,57 @@ enum FileOperations {
 
     /// A new handwritten note: a PDF of one page of paper, and whether its folder had to be made for it.
     static func createHandwrittenNote(in folder: URL, title: String = "Untitled", paper: PaperStyle, size: CGSize) -> (url: URL, madeFolder: Bool)? {
+        try? createHandwrittenNoteResult(in: folder, title: title, paper: paper, size: size).get()
+    }
+
+    static func createHandwrittenNoteResult(in folder: URL, title: String = "Untitled", paper: PaperStyle, size: CGSize) -> Result<(url: URL, madeFolder: Bool), Error> {
         debugWait("made a handwritten note in", folder)
-        guard let data = NotebookPaper.document(paper, size: size) else { return nil }
-        let madeFolder = !FileManager.default.fileExists(atPath: folder.path)
-        if madeFolder { try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true) }
-        let url = uniqueURL(in: folder, name: fileName(from: title).isEmpty ? "Untitled" : fileName(from: title), extension: "pdf")
-        var written = false
-        NSFileCoordinator().coordinate(writingItemAt: url, options: [], error: nil) { url in
-            written = (try? data.write(to: url, options: .withoutOverwriting)) != nil
+        return Result {
+            guard let data = NotebookPaper.document(paper, size: size) else { throw CocoaError(.fileWriteUnknown) }
+            return try createFile(in: folder, title: title, extension: "pdf", data: data)
         }
-        return written ? (url, madeFolder) : nil
+    }
+
+    /// Creating the destination is a write too: a file provider must see it before the new note is written.
+    /// Keep the URL the coordinator gives us, which can differ when a folder moves while the request waits.
+    /// Never replace another file after choosing a name: another device may take that name meanwhile.
+    private static func createFile(in folder: URL, title: String, extension ext: String, data: Data) throws -> (url: URL, madeFolder: Bool) {
+        let manager = FileManager.default
+        let prepared = try coordinatedCreation(at: folder) { destination -> (url: URL, made: Bool) in
+            var directory: ObjCBool = false
+            if manager.fileExists(atPath: destination.path, isDirectory: &directory) {
+                guard directory.boolValue else { throw CocoaError(.fileWriteFileExists, userInfo: [NSURLErrorKey: destination]) }
+                return (destination, false)
+            }
+            try manager.createDirectory(at: destination, withIntermediateDirectories: true)
+            return (destination, true)
+        }
+        let name = fileName(from: title).isEmpty ? "Untitled" : fileName(from: title)
+        for _ in 0..<1000 {
+            let proposed = uniqueURL(in: prepared.url, name: name, extension: ext)
+            do {
+                let written = try coordinatedCreation(at: proposed) { destination in
+                    try data.write(to: destination, options: .withoutOverwriting)
+                    return destination
+                }
+                return (written, prepared.made)
+            } catch CocoaError.fileWriteFileExists {
+                continue
+            }
+        }
+        throw CocoaError(.fileWriteFileExists, userInfo: [NSURLErrorKey: prepared.url])
+    }
+
+    private static func coordinatedCreation<T>(at url: URL, _ write: (URL) throws -> T) throws -> T {
+        var result: Result<T, Error>?
+        var coordinationError: NSError?
+        // .forReplacing tells presenters the item is being deleted; creating a new item needs no such option.
+        NSFileCoordinator().coordinate(writingItemAt: url, options: [], error: &coordinationError) { destination in
+            result = Result { try write(destination) }
+        }
+        if let coordinationError { throw coordinationError }
+        guard let result else { throw CocoaError(.fileWriteUnknown, userInfo: [NSURLErrorKey: url]) }
+        return try result.get()
     }
 
     /// A new note under a name no other file has, even with another made in the folder at the same moment: the name is

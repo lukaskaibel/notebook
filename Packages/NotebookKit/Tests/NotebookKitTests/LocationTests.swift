@@ -255,6 +255,23 @@ final class LocationTests: XCTestCase {
                        "only a file is told about: a folder that's gone may come back")
     }
 
+    /// A real note returned by the picker is a document, not evidence that its storage provider lacks folders.
+    func testAChosenMarkdownFileOpensWithoutAddingAFolder() async throws {
+        let workspace = try await makeWorkspace()
+        let file = base.appendingPathComponent("A real note.md")
+        try "The file remains here.".write(to: file, atomically: true, encoding: .utf8)
+
+        let added = await withCheckedContinuation { done in
+            workspace.addChosenFolder(file) { done.resume(returning: $0) }
+        }
+        XCTAssertFalse(added, "it is opened as a file, not added as a location")
+        try await TestRun.wait(while: { workspace.currentURL == nil })
+        XCTAssertEqual(workspace.currentURL?.standardizedFileURL.path, file.standardizedFileURL.path)
+        XCTAssertTrue(workspace.isKept(file))
+        XCTAssertEqual(workspace.locations.map(\.name), ["Library", "iCloud Drive"])
+        XCTAssertEqual(try String(contentsOf: file, encoding: .utf8), "The file remains here.")
+    }
+
     /// A location that turned out to be a file is pointed out with a button that removes it, rather than sending you to
     /// its name's menu (TestFlight, 2026-11-13: the iPad's "MyData" from Nextcloud couldn't be taken out of the sidebar).
     func testAnUnreadableLocationsAlertRemovesIt() async throws {

@@ -609,9 +609,10 @@ public final class Workspace: NSObject {
     /// Adds a folder to the sidebar at once, by its name; its files show a moment later, read off the main thread
     /// like everything inside it, so even all of iCloud Drive never makes you wait.
     public func addLocation(_ url: URL) {
+        // Keep the picker URL's security scope before standardizing its path.
+        let location = LocationStore.make(for: url, besides: locations)
         let url = url.standardizedFileURL
         guard !locations.contains(where: { $0.path == url.path }) else { return }
-        let location = LocationStore.make(for: url, besides: locations)
         locations.append(location)
         nameLocations()
         if !temporaryLocations { LocationStore.save(locations) }
@@ -622,31 +623,30 @@ public final class Workspace: NSObject {
         #endif
     }
 
-    /// A folder chosen in the Files app's folder picker, added once it is known to be a folder on disk. One from an app
-    /// that gives other apps no folders (`Location.found`) would show as a folder that stays empty: it isn't added, and
-    /// an alert says why. Looked at off the main thread, as a file provider can take a moment; `done` says whether it
-    /// was added, for tests.
+    /// A folder chosen in the Files app, checked off the main thread. Some pickers also hand back individual
+    /// documents: a supported file opens on its own; an unavailable item or folder placeholder gets its own reason.
+    /// The callback says whether a folder was added, for tests.
     func addChosenFolder(_ url: URL, then done: ((Bool) -> Void)? = nil) {
         Task {
             let found = await Task.detached(priority: .userInitiated) {
-                let accessing = url.startAccessingSecurityScopedResource()
-                defer { if accessing { url.stopAccessingSecurityScopedResource() } }
+                // The original URL carries the grant, which must outlive this check and the later bookmark.
+                LocationStore.startAccessing(url)
                 return Location.found(at: url)
             }.value
-            if found == .folder { addLocation(url) } else { reportNoFolder(url.lastPathComponent) }
+            switch found {
+            case .folder:
+                addLocation(url)
+            case .file where FileKind(url: url, isDirectory: false) != .other:
+                openChosen([url])
+            case .file:
+                reportInFront("Notebook can’t open “\(url.lastPathComponent)”.",
+                              Self.noFolderReason + Self.singleFilesHint)
+            case .nothing:
+                reportInFront("Notebook can’t open “\(url.lastPathComponent)”.",
+                              "The item is unavailable. Check that it still exists and that its app is signed in, then choose it again in Files.")
+            }
             done?(found == .folder)
         }
-    }
-
-    /// Says why a folder from another app can't be shown: that app gave Notebook no folder for it.
-    private func reportNoFolder(_ name: String) {
-        #if os(macOS)
-        let device = "on this Mac"
-        #else
-        let device = Location.onDeviceName
-        #endif
-        reportInFront("Notebook can’t open “\(name)”.", Self.noFolderReason + " Choose a folder in iCloud Drive or \(device) instead."
-                      + Self.singleFilesHint)
     }
 
     /// The same for a location in the sidebar from before Notebook looked, with a button that takes it out of the
@@ -656,8 +656,7 @@ public final class Workspace: NSObject {
                 + Self.singleFilesHint, removableLocation: location.id)
     }
 
-    private static let noFolderReason = "The app it comes from gives other apps only single files, not folders, so Notebook can’t "
-        + "see what’s in it. Nextcloud is one of these apps."
+    private static let noFolderReason = "The selected item is a file, so Notebook can’t show it as a folder."
 
     /// What such an app does give: its files, which Open File keeps on their own (`Workspace+KeptFiles`).
     #if os(iOS)
@@ -1863,9 +1862,9 @@ public final class Workspace: NSObject {
 
     /// Where a new note goes: next to the open one, into the folder selected in the sidebar, or the default folder.
     var folderForNewNote: URL? {
-        if let selectedFolder { return selectedFolder }
+        if let selectedFolder { return noteCreationFolder(selectedFolder) }
         // Not next to a file kept on its own: Notebook has that file, not its folder.
-        if let currentURL, !isKept(currentURL) { return currentURL.deletingLastPathComponent() }
+        if let currentURL, !isKept(currentURL) { return noteCreationFolder(currentURL.deletingLastPathComponent()) }
         return defaultFolder
     }
 
@@ -1877,20 +1876,29 @@ public final class Workspace: NSObject {
     /// Where new notes made outside a folder go: the folder chosen in Settings while it is in a location, or the Inbox.
     var defaultFolder: URL? {
         if let chosen = chosenDefaultFolder.map({ URL(fileURLWithPath: $0, isDirectory: true) }), location(containing: chosen) != nil {
-            return chosen
+            return noteCreationFolder(chosen)
         }
         return inboxFolder
     }
 
-    /// The Inbox at the top of the first location, made with the first note put in it.
+    /// The Inbox at the top of the first location, made with the first note put in it. In the app's own iOS
+    /// Documents folder, Inbox belongs to the system's document imports and cannot be written: use Notes there.
     var inboxFolder: URL? {
         guard let location = locations.first else { return nil }
-        return location.url.appendingPathComponent("Inbox", isDirectory: true)
+        return noteCreationFolder(location.url.appendingPathComponent("Inbox", isDirectory: true))
+    }
+
+    private func noteCreationFolder(_ folder: URL) -> URL {
+        #if os(iOS)
+        Location.noteCreationFolder(folder, documents: Self.onDeviceFolder)
+        #else
+        folder
+        #endif
     }
 
     /// Settings' default folder; the Inbox, or nil, goes back to having none chosen.
     func chooseDefaultFolder(_ folder: URL?) {
-        let folder = folder?.standardizedFileURL
+        let folder = folder.map { noteCreationFolder($0.standardizedFileURL) }
         chosenDefaultFolder = folder.flatMap { folder in inboxFolder.map { FileNode.samePath($0, folder) } == true ? nil : folder.path }
         if !temporaryLocations { UserDefaults.standard.set(chosenDefaultFolder, forKey: "defaultFolder") }
     }
@@ -2001,24 +2009,31 @@ public final class Workspace: NSObject {
                 return nil
             }
             let inbox = inbox.map(follow)
-            let made = await Task.detached(priority: .userInitiated) { () -> (url: URL, folder: URL, listing: FileNode.Listing?, folderListing: FileNode.Listing?, snapshot: FileSnapshot?)? in
-                let folder = inbox.flatMap { FileManager.default.fileExists(atPath: chosen.path) ? nil : $0 } ?? chosen
-                var text = text
-                if let source, !FileNode.samePath(source, folder) {
-                    text = FileOperations.copyingAssets(in: text, from: source) { file in
-                        FileOperations.storeAsset(copying: file, in: folder).map { FileOperations.markdownPath($0.lastPathComponent) }
+            let result = await Task.detached(priority: .userInitiated) { () -> Result<(url: URL, folder: URL, listing: FileNode.Listing?, folderListing: FileNode.Listing?, snapshot: FileSnapshot?), Error> in
+                Result {
+                    let folder = inbox.flatMap { FileManager.default.fileExists(atPath: chosen.path) ? nil : $0 } ?? chosen
+                    var text = text
+                    if let source, !FileNode.samePath(source, folder) {
+                        text = FileOperations.copyingAssets(in: text, from: source) { file in
+                            FileOperations.storeAsset(copying: file, in: folder).map { FileOperations.markdownPath($0.lastPathComponent) }
+                        }
                     }
+                    // An empty note is written in what the folder's notes are; text from elsewhere is Markdown.
+                    let syntax = text.isEmpty ? FileOperations.syntaxForNewNote(in: folder) : .markdown
+                    let made = try FileOperations.createNoteResult(in: folder, title: title ?? "Untitled", text: text, syntax: syntax).get()
+                    let destination = made.url.deletingLastPathComponent()
+                    return (made.url, destination, FileNode.listing(of: made.url), made.madeFolder ? FileNode.listing(of: destination) ?? FileNode.Listing(url: destination, kind: .folder) : nil,
+                            FileSnapshot(of: made.url))
                 }
-                // An empty note is written in what the folder's notes are; text from elsewhere is Markdown.
-                let syntax = text.isEmpty ? FileOperations.syntaxForNewNote(in: folder) : .markdown
-                guard let made = FileOperations.createNote(in: folder, title: title ?? "Untitled", text: text, syntax: syntax) else { return nil }
-                return (made.url, folder, FileNode.listing(of: made.url), made.madeFolder ? FileNode.listing(of: folder) ?? FileNode.Listing(url: folder, kind: .folder) : nil,
-                        FileSnapshot(of: made.url))
             }.value
+            let made = try? result.get()
             change.made = made?.snapshot
             changeDone(change, to: made?.url)
             guard let made else {
-                report("The note couldn’t be made.", "Notebook can’t write in “\(folderName(chosen))”.")
+                if case .failure(let error) = result {
+                    report("The note couldn’t be made.",
+                           "Notebook can’t write in “\(folderName(chosen))”." + "\n\n" + error.localizedDescription)
+                }
                 return nil
             }
             // The Inbox, made for the first note in it, shows too.
@@ -2050,16 +2065,23 @@ public final class Workspace: NSObject {
                 return nil
             }
             let inbox = inbox.map(follow)
-            let made = await Task.detached(priority: .userInitiated) { () -> (url: URL, folder: URL, listing: FileNode.Listing?, folderListing: FileNode.Listing?, snapshot: FileSnapshot?)? in
-                let folder = inbox.flatMap { FileManager.default.fileExists(atPath: chosen.path) ? nil : $0 } ?? chosen
-                guard let made = FileOperations.createHandwrittenNote(in: folder, paper: paper, size: size) else { return nil }
-                return (made.url, folder, FileNode.listing(of: made.url), made.madeFolder ? FileNode.listing(of: folder) ?? FileNode.Listing(url: folder, kind: .folder) : nil,
-                        FileSnapshot(of: made.url))
+            let result = await Task.detached(priority: .userInitiated) { () -> Result<(url: URL, folder: URL, listing: FileNode.Listing?, folderListing: FileNode.Listing?, snapshot: FileSnapshot?), Error> in
+                Result {
+                    let folder = inbox.flatMap { FileManager.default.fileExists(atPath: chosen.path) ? nil : $0 } ?? chosen
+                    let made = try FileOperations.createHandwrittenNoteResult(in: folder, paper: paper, size: size).get()
+                    let destination = made.url.deletingLastPathComponent()
+                    return (made.url, destination, FileNode.listing(of: made.url), made.madeFolder ? FileNode.listing(of: destination) ?? FileNode.Listing(url: destination, kind: .folder) : nil,
+                            FileSnapshot(of: made.url))
+                }
             }.value
+            let made = try? result.get()
             change.made = made?.snapshot
             changeDone(change, to: made?.url)
             guard let made else {
-                report("The handwritten note couldn’t be made.", "Notebook can’t write in “\(folderName(chosen))”.")
+                if case .failure(let error) = result {
+                    report("The handwritten note couldn’t be made.",
+                           "Notebook can’t write in “\(folderName(chosen))”." + "\n\n" + error.localizedDescription)
+                }
                 return nil
             }
             let folder = made.folder
@@ -2379,10 +2401,12 @@ public final class Workspace: NSObject {
     var defaultFolderChoices: [(location: Location, folders: [(url: URL, name: String, depth: Int)])] {
         let inbox = inboxFolder
         return currentMoveFolders().targets.enumerated().map { number, target in
-            var folders = target.folders.map { (url: $0.url, name: $0.name, depth: $0.depth) }
+            var folders = target.folders.filter { FileNode.samePath($0.url, noteCreationFolder($0.url)) }
+                .map { (url: $0.url, name: $0.name, depth: $0.depth) }
             if number == 0, let inbox, !folders.contains(where: { FileNode.samePath($0.url, inbox) }) {
-                let place = folders.firstIndex { $0.depth == 0 && $0.name.localizedStandardCompare("Inbox") == .orderedDescending } ?? folders.endIndex
-                folders.insert((inbox, "Inbox", 0), at: place)
+                let name = inbox.lastPathComponent == "Notes" ? "Notes" : "Inbox"
+                let place = folders.firstIndex { $0.depth == 0 && $0.name.localizedStandardCompare(name) == .orderedDescending } ?? folders.endIndex
+                folders.insert((inbox, name, 0), at: place)
             }
             return (target.location, folders)
         }
