@@ -43,6 +43,20 @@ final class NoteCreationTests: XCTestCase {
         XCTAssertEqual(try Data(contentsOf: folder), original)
     }
 
+    func testReadOnlyFolderReportsTheWriteFailureWithoutCreatingElsewhere() throws {
+        let folder = base.appendingPathComponent("Read Only", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try FileManager.default.setAttributes([.posixPermissions: 0o500], ofItemAtPath: folder.path)
+        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: folder.path) }
+
+        let result = FileOperations.createNoteResult(in: folder, title: "Plan", text: "Must not disappear")
+        guard case .failure(let error) = result else { return XCTFail("the read-only folder accepted a write") }
+        XCTAssertEqual((error as NSError).domain, NSCocoaErrorDomain)
+        XCTAssertEqual((error as NSError).code, CocoaError.fileWriteNoPermission.rawValue)
+        XCTAssertTrue(try FileManager.default.contentsOfDirectory(atPath: folder.path).isEmpty)
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: base.path), ["Read Only"])
+    }
+
     func testConcurrentCreationKeepsEveryNote() async throws {
         let folder = base.appendingPathComponent("Inbox", isDirectory: true)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
