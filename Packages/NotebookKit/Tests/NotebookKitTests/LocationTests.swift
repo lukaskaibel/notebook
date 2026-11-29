@@ -297,6 +297,8 @@ final class LocationTests: XCTestCase {
         XCTAssertEqual(workspace.locations.count, 2, "the original Inbox and the new sibling, without duplicates")
         XCTAssertTrue(workspace.root(for: location)?.loadedChildren().contains { FileNode.samePath($0.url, made.url) } == true)
         XCTAssertFalse(workspace.locations.contains { Location.isFolder($0.url, documents) }, "do not add the broader Documents folder")
+        XCTAssertEqual(workspace.defaultFolderChoices(inbox: notes).flatMap { $0.folders }.filter { Location.isFolder($0.url, notes) }.count, 1,
+                       "the writable sibling appears once in Settings, under its own location")
         workspace.open(made.url)
         try await TestRun.wait(while: { workspace.currentURL == nil })
         XCTAssertTrue(workspace.currentURL.map { FileNode.samePath($0, made.url) } == true)

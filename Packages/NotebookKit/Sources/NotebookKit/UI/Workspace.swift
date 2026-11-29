@@ -2424,11 +2424,15 @@ public final class Workspace: NSObject {
     /// The folders Settings offers as the default folder: Move To's, with the Inbox among the first location's folders
     /// before its first note has made it.
     var defaultFolderChoices: [(location: Location, folders: [(url: URL, name: String, depth: Int)])] {
-        let inbox = inboxFolder
-        return currentMoveFolders().targets.enumerated().map { number, target in
+        defaultFolderChoices(inbox: inboxFolder)
+    }
+
+    func defaultFolderChoices(inbox: URL?) -> [(location: Location, folders: [(url: URL, name: String, depth: Int)])] {
+        currentMoveFolders().targets.enumerated().map { number, target in
             var folders = target.folders.filter { FileNode.samePath($0.url, noteCreationFolder($0.url)) }
                 .map { (url: $0.url, name: $0.name, depth: $0.depth) }
-            if number == 0, let inbox, !folders.contains(where: { FileNode.samePath($0.url, inbox) }) {
+            let isShownElsewhere = inbox.flatMap { location(containing: $0) }.map { $0.id != target.location.id } ?? false
+            if number == 0, let inbox, !isShownElsewhere, !folders.contains(where: { FileNode.samePath($0.url, inbox) }) {
                 let name = inbox.lastPathComponent == "Notes" ? "Notes" : "Inbox"
                 let place = folders.firstIndex { $0.depth == 0 && $0.name.localizedStandardCompare(name) == .orderedDescending } ?? folders.endIndex
                 folders.insert((inbox, name, 0), at: place)
