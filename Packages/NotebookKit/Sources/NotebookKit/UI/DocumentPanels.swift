@@ -133,13 +133,20 @@ struct ReminderRow: View {
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
-        .popover(isPresented: $isPicking, arrowEdge: .leading) {
+        .accessibilityIdentifier("outline-reminder")
+        #if os(macOS)
+        .popover(isPresented: $isPicking) {
             ReminderPicker(workspace: workspace, url: url) { isPicking = false }
-                #if os(iOS)
-                .frame(minWidth: 340, idealHeight: 520)
-                .presentationDetents([.medium, .large])
-                #endif
         }
+        #else
+        // The inspector can sit on either window edge and become a sheet at compact widths. Present the
+        // reminder as a sheet too, as the other iOS entry points do, rather than forcing a wide popover
+        // out of a narrow inspector. Attaching it here also works when the outline is already a sheet.
+        .sheet(isPresented: $isPicking) {
+            ReminderPicker(workspace: workspace, url: url) { isPicking = false }
+                .presentationDetents([.medium, .large])
+        }
+        #endif
     }
 }
 
