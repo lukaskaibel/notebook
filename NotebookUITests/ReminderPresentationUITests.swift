@@ -30,8 +30,35 @@ final class ReminderPresentationUITests: XCTestCase {
         XCTAssertTrue(reminder.waitForExistence(timeout: 10), app.debugDescription)
         reminder.tap()
         verifyForm()
+        capture("nested-outline-reminder")
         app.buttons["Cancel"].tap()
         XCTAssertTrue(reminder.waitForExistence(timeout: 10), "The outline remains open after cancelling its reminder.")
+        XCTAssertTrue(reminder.isHittable)
+
+        // Demo reminders stay in this run's store and need no notification permission.
+        reminder.tap()
+        let timeField = app.textFields.matching(NSPredicate(format: "placeholderValue == %@", "Type a time, such as Friday evening")).firstMatch
+        XCTAssertTrue(timeField.waitForExistence(timeout: 10), app.debugDescription)
+        XCTAssertTrue(timeField.isHittable)
+        timeField.tap()
+        timeField.typeText("tomorrow at 9")
+        let save = app.buttons["Remind Me"].firstMatch
+        XCTAssertTrue(save.isEnabled && save.isHittable, app.debugDescription)
+        save.tap()
+        XCTAssertTrue(reminder.waitForExistence(timeout: 10))
+        XCTAssertTrue(reminder.isHittable, "Saving returns to the outline.")
+        let stored = remote("reminders")
+        let saved = stored.split(separator: "\n").first { $0.contains("Kyoto trip.md ->") }
+        XCTAssertNotNil(saved, stored)
+        XCTAssertTrue(saved?.lowercased().contains("tomorrow") == true, stored)
+
+        reminder.tap()
+        let change = app.buttons["Change"].firstMatch
+        XCTAssertTrue(change.waitForExistence(timeout: 10), app.debugDescription)
+        XCTAssertTrue(change.isHittable, "Reopening edits the saved reminder.")
+        capture("nested-outline-saved-reminder")
+        app.buttons["Cancel"].tap()
+        XCTAssertTrue(reminder.isHittable)
     }
 
     private func inspector() throws {
@@ -63,7 +90,11 @@ final class ReminderPresentationUITests: XCTestCase {
         let bounds = app.windows.firstMatch.frame.insetBy(dx: -1, dy: -1)
         XCTAssertTrue(bounds.contains(cancel.frame), "Cancel extends outside the window: \(cancel.frame), \(bounds)")
         XCTAssertTrue(bounds.contains(save.frame), "Confirm extends outside the window: \(save.frame), \(bounds)")
-        XCTAssertTrue(app.textFields.firstMatch.isHittable, app.debugDescription)
+        // The editor's title field remains in the accessibility tree behind the reminder sheet.
+        let timeField = app.textFields.matching(NSPredicate(format: "placeholderValue == %@", "Type a time, such as Friday evening")).firstMatch
+        XCTAssertTrue(timeField.waitForExistence(timeout: 10), app.debugDescription)
+        XCTAssertTrue(timeField.isHittable, app.debugDescription)
+        XCTAssertTrue(bounds.contains(timeField.frame), "Time field extends outside the window: \(timeField.frame), \(bounds)")
     }
 
     private func launch() {
@@ -79,7 +110,7 @@ final class ReminderPresentationUITests: XCTestCase {
     }
 
     private func capture(_ name: String) {
-        let attachment = XCTAttachment(screenshot: app.screenshot())
+        let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
         attachment.name = name
         attachment.lifetime = .keepAlways
         add(attachment)
