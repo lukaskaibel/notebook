@@ -58,6 +58,15 @@ versions follow [semantic versioning](https://semver.org).
 
 ### Fixed
 
+- New notes in Notebook's own folder on iPhone and iPad go in Notes, leaving the system's read-only import Inbox
+  and its files intact. An Inbox in iCloud Drive or any other chosen folder keeps its location.
+- Creating a note coordinates its new folder with the storage provider, preserves an existing file if another
+  note takes the same name, and shows the storage error when the note cannot be written.
+- A note returned by the folder picker opens as a file. An unavailable item and an item that is not a folder have
+  separate explanations, without assuming which storage app they came from.
+- Remind Me in the outline opens in a sheet on iPhone and iPad, keeping its controls inside the window in portrait,
+  landscape, and when the outline itself is already a sheet.
+
 - In Dark Mode, the notes in Recent's cards are dark too, as the notes themselves are, instead of bright white pages.
   On iPhone and iPad the cards also follow a switch between light and dark at once, where they kept the look they had.
 - On iPhone, a tap on the To-dos tile opened Favorites; it opens To-dos now.
