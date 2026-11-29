@@ -299,7 +299,9 @@ final class DeleteFlowUITests: XCTestCase {
         assertGone("Errands", within: 3)
     }
 
-    /// An empty note goes as it always did.
+    /// An empty note goes as it always did. The test's own folder, outside the app's home, has no Recently Deleted in the
+    /// Simulator, so there it goes after "Delete immediately?", as every file does in such a place; what it never gets
+    /// is the question about a note with something in it.
     func testAnEmptyNoteGoesWithoutAsking() throws {
         launch(slowWrites: 0, inReach: true, asks: true)
         XCTAssertTrue(row("Inbox").waitForExistence(timeout: 10), app.debugDescription)
@@ -310,7 +312,17 @@ final class DeleteFlowUITests: XCTestCase {
         row("Nothing yet").press(forDuration: 1.2)
         tap("Delete")
         assertGone("Nothing yet", within: 3)
-        XCTAssertFalse(app.alerts.firstMatch.exists, app.debugDescription)
+        if app.alerts.staticTexts["Delete “Nothing yet” immediately?"].waitForExistence(timeout: 5) {
+            app.alerts.buttons["Delete"].tap()
+        }
+        XCTAssertFalse(app.alerts.staticTexts["Delete “Nothing yet”?"].exists, app.debugDescription)
+        XCTAssertTrue(app.alerts.firstMatch.waitForNonExistence(timeout: 3), app.debugDescription)
+        assertGone("Nothing yet", within: 0.1)
+        let deadline = Date().addingTimeInterval(5)
+        while FileManager.default.fileExists(atPath: empty.path), Date() < deadline {
+            RunLoop.current.run(until: Date().addingTimeInterval(0.1))
+        }
+        XCTAssertFalse(FileManager.default.fileExists(atPath: empty.path), "still on disk")
     }
 
     /// Where there is no Recently Deleted, agreeing to it isn't the end of it: the note can't come back from there, and
