@@ -3,7 +3,11 @@
 Everything users would notice, newest first. The format follows [Keep a Changelog](https://keepachangelog.com), and
 versions follow [semantic versioning](https://semver.org).
 
-## [Unreleased]
+## [1.4.0] – not released yet
+
+A question before a note with something in it is deleted; on iPad, Apple Pencil starting a drawing anywhere in a
+note; To-dos for one folder; single files from apps such as Nextcloud on iPhone and iPad; and writing on PDFs that
+stays ink, and sharp, in Preview and Files.
 
 ### Added
 
@@ -91,7 +95,7 @@ versions follow [semantic versioning](https://semver.org).
   and leaves the others in place behind it. Before, the whole row of cards came out with it, though the menu was the
   one card's.
 
-## [1.3.0] – not released yet
+## [1.3.0] – 2026-11-13
 
 Tables you type in as in Notes; AsciiDoc notes; Quick Look and thumbnails that show a note as Notebook does; the
 toolbar, the first screen and the icon laid out as in Apple's own apps; and typing that stays light in long notes.
