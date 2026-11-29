@@ -629,9 +629,15 @@ public final class Workspace: NSObject {
     func addChosenFolder(_ url: URL, then done: ((Bool) -> Void)? = nil) {
         Task {
             let found = await Task.detached(priority: .userInitiated) {
-                // The original URL carries the grant, which must outlive this check and the later bookmark.
-                LocationStore.startAccessing(url)
-                return Location.found(at: url)
+                let accessing = url.startAccessingSecurityScopedResource()
+                defer { if accessing { url.stopAccessingSecurityScopedResource() } }
+                let found = Location.found(at: url)
+                if found == .folder || (found == .file && FileKind(url: url, isDirectory: false) != .other) {
+                    // Accepted URLs keep their original grant through the later bookmark. Rejected items
+                    // release the temporary validation access instead of keeping a scope for the whole session.
+                    LocationStore.startAccessing(url)
+                }
+                return found
             }.value
             switch found {
             case .folder:
@@ -1885,7 +1891,20 @@ public final class Workspace: NSObject {
     /// Documents folder, Inbox belongs to the system's document imports and cannot be written: use Notes there.
     var inboxFolder: URL? {
         guard let location = locations.first else { return nil }
-        return noteCreationFolder(location.url.appendingPathComponent("Inbox", isDirectory: true))
+        #if os(iOS)
+        return Location.defaultNotesFolder(in: location.url, documents: Self.onDeviceFolder)
+        #else
+        return location.url.appendingPathComponent("Inbox", isDirectory: true)
+        #endif
+    }
+
+    /// A new note redirected from the app's import Inbox must remain in the sidebar even when that Inbox
+    /// was the only folder added. Add just its writable sibling, after creation succeeds, rather than widening
+    /// the old location to all of Documents. The documents argument also permits a temporary test library.
+    func showCreatedNotesFolder(_ folder: URL, documents: URL) {
+        guard Location.isFolder(folder, documents.appendingPathComponent("Notes", isDirectory: true)),
+              location(containing: folder) == nil else { return }
+        addLocation(folder)
     }
 
     private func noteCreationFolder(_ folder: URL) -> URL {
@@ -2036,6 +2055,9 @@ public final class Workspace: NSObject {
                 }
                 return nil
             }
+            #if os(iOS)
+            showCreatedNotesFolder(made.folder, documents: Self.onDeviceFolder)
+            #endif
             // The Inbox, made for the first note in it, shows too.
             let folder = made.folder
             let parent = folder.deletingLastPathComponent()
@@ -2084,6 +2106,9 @@ public final class Workspace: NSObject {
                 }
                 return nil
             }
+            #if os(iOS)
+            showCreatedNotesFolder(made.folder, documents: Self.onDeviceFolder)
+            #endif
             let folder = made.folder
             let parent = folder.deletingLastPathComponent()
             showChanges(in: made.folderListing != nil ? [parent, folder] : [folder],

@@ -190,7 +190,14 @@ enum FileOperations {
             let proposed = uniqueURL(in: prepared.url, name: name, extension: ext)
             do {
                 let written = try coordinatedCreation(at: proposed) { destination in
-                    try data.write(to: destination, options: .withoutOverwriting)
+                    // Finish the contents on the destination's volume before making the file visible. Moving
+                    // this complete file refuses an existing destination; atomic Data.write would replace it.
+                    let staging = try manager.url(for: .itemReplacementDirectory, in: .userDomainMask,
+                                                  appropriateFor: destination, create: true)
+                    defer { try? manager.removeItem(at: staging) }
+                    let staged = staging.appendingPathComponent(destination.lastPathComponent)
+                    try data.write(to: staged, options: .withoutOverwriting)
+                    try manager.moveItem(at: staged, to: destination)
                     return destination
                 }
                 return (written, prepared.made)

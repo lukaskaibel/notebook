@@ -272,6 +272,37 @@ final class LocationTests: XCTestCase {
         XCTAssertEqual(try String(contentsOf: file, encoding: .utf8), "The file remains here.")
     }
 
+    /// Only the reserved import folder was added: a note written to its writable sibling still has a location.
+    func testNotesCreatedWithOnlyTheImportInboxStayVisible() async throws {
+        let documents = base.appendingPathComponent("Own Documents", isDirectory: true)
+        let inbox = documents.appendingPathComponent("Inbox", isDirectory: true)
+        try make(inbox)
+        let imported = inbox.appendingPathComponent("Imported.md")
+        try "Keep the imported file.".write(to: imported, atomically: true, encoding: .utf8)
+        UserDefaults.standard.set(inbox.path, forKey: "NotebookLibrary")
+        let workspace = Workspace()
+        workspace.start()
+        try await settle(workspace)
+
+        let notes = Location.defaultNotesFolder(in: inbox, documents: documents)
+        XCTAssertEqual(notes, documents.appendingPathComponent("Notes", isDirectory: true))
+        XCTAssertEqual(Location.defaultNotesFolder(in: documents, documents: documents), notes)
+        let made = try FileOperations.createNoteResult(in: notes, title: "New note", text: "New contents.").get()
+        workspace.showCreatedNotesFolder(made.url.deletingLastPathComponent(), documents: documents)
+        workspace.showCreatedNotesFolder(notes, documents: documents)
+        try await settle(workspace)
+
+        let location = try XCTUnwrap(workspace.location(containing: made.url))
+        XCTAssertTrue(Location.isFolder(location.url, notes))
+        XCTAssertEqual(workspace.locations.count, 2, "the original Inbox and the new sibling, without duplicates")
+        XCTAssertTrue(workspace.root(for: location)?.loadedChildren().contains { FileNode.samePath($0.url, made.url) } == true)
+        XCTAssertFalse(workspace.locations.contains { Location.isFolder($0.url, documents) }, "do not add the broader Documents folder")
+        workspace.open(made.url)
+        try await TestRun.wait(while: { workspace.currentURL == nil })
+        XCTAssertTrue(workspace.currentURL.map { FileNode.samePath($0, made.url) } == true)
+        XCTAssertEqual(try String(contentsOf: imported, encoding: .utf8), "Keep the imported file.")
+    }
+
     /// A location that turned out to be a file is pointed out with a button that removes it, rather than sending you to
     /// its name's menu (TestFlight, 2026-11-13: the iPad's "MyData" from Nextcloud couldn't be taken out of the sidebar).
     func testAnUnreadableLocationsAlertRemovesIt() async throws {

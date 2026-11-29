@@ -25,6 +25,8 @@ final class NoteCreationTests: XCTestCase {
         XCTAssertEqual(first.url.deletingLastPathComponent().standardizedFileURL, folder.standardizedFileURL)
         XCTAssertEqual(try String(contentsOf: first.url, encoding: .utf8), "First")
         XCTAssertEqual(try String(contentsOf: second.url, encoding: .utf8), "Second")
+        XCTAssertEqual(Set(try FileManager.default.contentsOfDirectory(atPath: folder.path)),
+                       Set([first.url.lastPathComponent, second.url.lastPathComponent]), "no staged file remains in the note library")
     }
 
     func testAFileAtTheFolderPathIsReportedWithoutChangingIt() throws {

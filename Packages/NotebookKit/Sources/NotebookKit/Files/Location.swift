@@ -104,6 +104,13 @@ public struct Location: Identifiable, Codable, Equatable, Sendable {
         return documents.appendingPathComponent("Notes", isDirectory: true)
     }
 
+    /// The default under a location, including the unusual case that only the app's import Inbox was added.
+    static func defaultNotesFolder(in root: URL, documents: URL) -> URL {
+        let writable = noteCreationFolder(root, documents: documents)
+        if !isFolder(writable, root) { return writable }
+        return noteCreationFolder(root.appendingPathComponent("Inbox", isDirectory: true), documents: documents)
+    }
+
     /// What is at a folder's address, looked at without reading the folder. A folder chosen from some apps is a `file`:
     /// Nextcloud on iPhone and iPad keeps each of your files and folders apart from the others and hands other apps a
     /// file for each of its folders, so in the sidebar it would be a folder that stays empty.
