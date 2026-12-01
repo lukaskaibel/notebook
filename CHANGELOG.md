@@ -3,6 +3,14 @@
 Everything users would notice, newest first. The format follows [Keep a Changelog](https://keepachangelog.com), and
 versions follow [semantic versioning](https://semver.org).
 
+## [Unreleased]
+
+### Changed
+
+- On the Mac, the outline on the right reaches the top of the window, as the sidebar on the left does: the toolbar ends
+  at its edge and its button sits above it. With the outline hidden, the button is at the end of the toolbar, where it
+  was.
+
 ## [1.4.0] – not released yet
 
 A question before a note with something in it is deleted; on iPad, Apple Pencil starting a drawing anywhere in a
