@@ -489,7 +489,7 @@ folder with how many files are in it. Some of the sidebar's manners come
 from Notion: the row under the pointer gets a soft fill, with ••• for its
 menu and, on a folder, + for a new note in it; a section's name has the same two, and a click on it folds the
 section. The inspector shows a note's outline, with the section you're reading marked and a word count; a click on
-a heading scrolls there. In Settings › Text you pick the typeface (San Francisco, New York, Rounded or Monospaced,
+a heading scrolls there. On the Mac it reaches the top of the window as the sidebar does, with its button above it. In Settings › Text you pick the typeface (San Francisco, New York, Rounded or Monospaced,
 each shown in itself), the size, the line spacing and the line width; on iPhone and iPad the system's text size makes
 notes larger or smaller on top of that, as it does the text of other apps (not in a PDF or printout). The icon is the cover of a leather notebook, filling the icon with its elastic band and
 a ribbon hanging from the top, and Settings › App Icon makes it yours: pick the leather, the band and the ribbon, and
