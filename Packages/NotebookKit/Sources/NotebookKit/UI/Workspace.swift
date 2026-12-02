@@ -13,6 +13,9 @@ public final class Workspace: NSObject {
 
     public private(set) var locations: [Location] = []
     private(set) var roots: [UUID: FileNode] = [:]
+    /// Locations whose folder is there but can't be read: Notebook has no access to it. They say so, with a way to
+    /// choose the folder again, rather than "Empty" (`LocationSurvey.isUnreadable`).
+    private(set) var unreadableLocations: Set<UUID> = []
     /// The file shown on the right.
     public private(set) var currentURL: URL?
     /// The To-dos list is shown on the right, in place of a file.
@@ -505,7 +508,7 @@ public final class Workspace: NSObject {
         }
         let jobs = locations.map { location in
             LocationSurvey.Job(id: location.id, url: location.url, bookmark: resolving ? location.bookmark : nil, isNew: location.id == new,
-                               linked: location.linked, isRead: roots[location.id]?.hasLoadedChildren ?? false, folders: folders)
+                               hasBookmark: location.bookmark != nil, linked: location.linked, isRead: roots[location.id]?.hasLoadedChildren ?? false, folders: folders)
         }
         #if DEBUG
         let delay = resolving ? Self.bookmarkLookupDelay : 0
@@ -553,6 +556,9 @@ public final class Workspace: NSObject {
             }
             locations[index].linked = survey.linked
             quickLookFolders[survey.id] = survey.quickLook
+            if let unreadable = survey.isUnreadable, unreadable != unreadableLocations.contains(survey.id) {
+                if unreadable { unreadableLocations.insert(survey.id) } else { unreadableLocations.remove(survey.id) }
+            }
             if survey.isFile, reportedFiles.insert(survey.id).inserted { reportInFront(unreadable(locations[index])) }
             guard let root = roots[survey.id] else { continue }
             root.linked = survey.linked
@@ -607,11 +613,12 @@ public final class Workspace: NSObject {
     var hasReadLocations: Bool { surveysDone > 0 && !isSurveying }
 
     /// Adds a folder to the sidebar at once, by its name; its files show a moment later, read off the main thread
-    /// like everything inside it, so even all of iCloud Drive never makes you wait.
-    public func addLocation(_ url: URL) {
+    /// like everything inside it, so even all of iCloud Drive never makes you wait. `bookmark` is one made from the URL
+    /// the folder picker gave (`addChosenFolder`).
+    public func addLocation(_ url: URL, bookmark: Data? = nil) {
         let url = url.standardizedFileURL
         guard !locations.contains(where: { $0.path == url.path }) else { return }
-        let location = LocationStore.make(for: url, besides: locations)
+        let location = LocationStore.make(for: url, bookmark: bookmark, besides: locations)
         locations.append(location)
         nameLocations()
         if !temporaryLocations { LocationStore.save(locations) }
@@ -626,17 +633,63 @@ public final class Workspace: NSObject {
     /// that gives other apps no folders (`Location.found`) would show as a folder that stays empty: it isn't added, and
     /// an alert says why. Looked at off the main thread, as a file provider can take a moment; `done` says whether it
     /// was added, for tests.
+    ///
+    /// The access the picker gives comes with the URL it hands over, and only that URL can start it: it starts here and
+    /// stays on, and the bookmark for the next runs is made from that URL while it is on. A URL made from it later
+    /// (`standardizedFileURL`, the location's path) gets no access once this one has stopped, and every folder chosen
+    /// on iPhone and iPad showed empty (#404). A folder in the sidebar already gets the new access and bookmark: this
+    /// is also how one Notebook can't read is chosen again (`chooseAgain`).
     func addChosenFolder(_ url: URL, then done: ((Bool) -> Void)? = nil) {
         Task {
-            let found = await Task.detached(priority: .userInitiated) {
-                let accessing = url.startAccessingSecurityScopedResource()
-                defer { if accessing { url.stopAccessingSecurityScopedResource() } }
-                return Location.found(at: url)
+            let (found, bookmark) = await Task.detached(priority: .userInitiated) { () -> (Location.Found, Data?) in
+                let accessing = LocationStore.keepAccess(through: url)
+                let found = Location.found(at: url)
+                guard found == .folder else {
+                    if accessing { url.stopAccessingSecurityScopedResource() }
+                    return (found, nil)
+                }
+                return (found, LocationStore.bookmark(for: url).bookmark)
             }.value
-            if found == .folder { addLocation(url) } else { reportNoFolder(url.lastPathComponent) }
+            if found != .folder {
+                reportNoFolder(url.lastPathComponent)
+            } else if let shown = locations.first(where: { $0.path == url.standardizedFileURL.path }) {
+                renewAccess(to: shown.id, bookmark: bookmark)
+            } else {
+                addLocation(url, bookmark: bookmark)
+            }
             done?(found == .folder)
         }
     }
+
+    /// A location's folder chosen again: its new bookmark replaces the old one, which may carry no access, and its files
+    /// are read again with the access it has now.
+    private func renewAccess(to id: UUID, bookmark: Data?) {
+        guard let index = locations.firstIndex(where: { $0.id == id }) else { return }
+        if let bookmark {
+            locations[index].bookmark = bookmark
+            if !temporaryLocations { LocationStore.save(locations) }
+        }
+        unreadableLocations.remove(id)
+        // Read anew, the folders in it too: what was read without access holds nothing.
+        roots[id] = nil
+        locationsChanged()
+    }
+
+    /// Whether a location's folder is there but can't be read, for lists that say so instead of "Empty".
+    func isUnreadable(_ location: Location) -> Bool {
+        unreadableLocations.contains(location.id)
+    }
+
+    #if os(iOS)
+    /// Opens the folder picker at a location Notebook can't read, to give it access again: choosing the folder there
+    /// (Open) renews its bookmark (`addChosenFolder`). Choosing another folder adds that one.
+    func chooseAgain(_ location: Location) {
+        Task {
+            guard let chosen = await FolderAccess.pickFolder(at: location.url) else { return }
+            addChosenFolder(chosen)
+        }
+    }
+    #endif
 
     /// Says why a folder from another app can't be shown: that app gave Notebook no folder for it.
     private func reportNoFolder(_ name: String) {
@@ -682,7 +735,7 @@ public final class Workspace: NSObject {
     @discardableResult
     func addLocations(_ urls: [URL]) -> Bool {
         guard let fresh = newLocations(in: urls) else { return false }
-        fresh.forEach(addLocation)
+        fresh.forEach { addLocation($0) }
         return true
     }
 
@@ -702,6 +755,7 @@ public final class Workspace: NSObject {
 
     public func removeLocation(_ id: UUID) {
         locations.removeAll { $0.id == id }
+        unreadableLocations.remove(id)
         nameLocations()
         if !temporaryLocations { LocationStore.save(locations) }
         // Quick Look no longer reads next to its notes.

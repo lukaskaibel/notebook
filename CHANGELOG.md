@@ -11,6 +11,13 @@ versions follow [semantic versioning](https://semver.org).
   at its edge and its button sits above it. With the outline hidden, the button is at the end of the toolbar, where it
   was.
 
+### Fixed
+
+- On iPhone and iPad, a folder chosen with Choose a Folder or Open Folder shows its notes again. Since 1.3.0 Notebook
+  gave up the access the Files app's picker gives right after you chose the folder, so it couldn't read it and showed
+  it as Empty, also after Notebook was quit. A folder Notebook can't read now says so, with Choose Again…, which opens
+  the picker at it: tap Open there and its notes show, also for a folder you chose with 1.3.0 or 1.4.0.
+
 ## [1.4.0] – not released yet
 
 A question before a note with something in it is deleted; on iPad, Apple Pencil starting a drawing anywhere in a

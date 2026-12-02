@@ -186,6 +186,18 @@ struct FolderLoadingIndicator: View {
     }
 }
 
+/// In place of "Empty" under a location Notebook can't read (`Workspace.isUnreadable`): it says so, with a button that
+/// opens the folder picker at the folder to give access again.
+struct UnreadableLocationRows: View {
+    let workspace: Workspace
+    let location: Location
+
+    var body: some View {
+        Text("Notebook can’t read this folder.").foregroundStyle(.secondary)
+        Button("Choose Again…") { workspace.chooseAgain(location) }
+    }
+}
+
 /// Dragging files onto folders: within Notebook's locations they move, from other apps they are copied in.
 struct FileDragAndDrop: ViewModifier {
     let workspace: Workspace

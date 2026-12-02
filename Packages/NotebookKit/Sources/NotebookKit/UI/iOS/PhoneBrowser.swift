@@ -192,7 +192,9 @@ struct HomeScreen: View {
                     Section {
                         let children = workspace.visibleChildren(of: location.url)
                         HomeFileRows(workspace: workspace, nodes: children, newFolderIn: $newFolderIn)
-                        if children.isEmpty, workspace.isRead(location.url) {
+                        if children.isEmpty, workspace.isUnreadable(location) {
+                            UnreadableLocationRows(workspace: workspace, location: location)
+                        } else if children.isEmpty, workspace.isRead(location.url) {
                             Text("Empty").foregroundStyle(.secondary)
                         }
                     } header: {
@@ -353,7 +355,15 @@ struct FolderScreen: View {
         .background(Color(.systemGroupedBackground))
         .overlay {
             if children.isEmpty, !isSearching {
-                if workspace.isRead(page.url) {
+                if let location = workspace.locations.first(where: { FileNode.samePath($0.url, page.url) }), workspace.isUnreadable(location) {
+                    ContentUnavailableView {
+                        Label("Notebook Can’t Read This Folder", systemImage: "folder.badge.questionmark")
+                    } description: {
+                        Text("Choose “\(location.name)” again to let Notebook read it.")
+                    } actions: {
+                        Button("Choose Again…") { workspace.chooseAgain(location) }
+                    }
+                } else if workspace.isRead(page.url) {
                     ContentUnavailableView {
                         Label("No Notes", systemImage: "doc.text")
                     } description: {

@@ -9,8 +9,11 @@ struct LocationSurvey: Sendable {
         var url: URL
         /// The saved bookmark, to find the folder by when it may have moved: the first time after launch.
         var bookmark: Data?
-        /// A folder just chosen, whose bookmark and name are still to be made.
+        /// A folder just chosen, whose name is still to be found, and its bookmark made unless `hasBookmark`.
         var isNew = false
+        /// The location has a bookmark already: one made from the URL the folder picker gave, which carries the access
+        /// it brought. One made here from the location's path might not (#404), so it isn't replaced.
+        var hasBookmark = false
         /// What the location shows now: the folders from elsewhere, and whether its top has been read.
         var linked: [LinkedFolder]
         var isRead: Bool
@@ -27,6 +30,8 @@ struct LocationSurvey: Sendable {
     var name: String?
     /// The location is a file, not a folder: one chosen from an app that gives other apps no folders (`Location.found`).
     var isFile = false
+    /// The location's folder is there but Notebook can't read it: it has no access to it. Nil when its top wasn't read.
+    var isUnreadable: Bool?
     var linked: [LinkedFolder]
     /// Plain bookmarks to the location's folder and its linked folders, for Quick Look on the Mac (QuickLookAccess).
     var quickLook: [String: Data] = [:]
@@ -44,11 +49,11 @@ struct LocationSurvey: Sendable {
             survey.bookmark = resolved.fresh
         }
         if job.isNew {
-            let made = LocationStore.bookmark(for: url)
-            survey.bookmark = made.bookmark
-            survey.name = made.name
+            if !job.hasBookmark { survey.bookmark = LocationStore.bookmark(for: url).bookmark }
+            survey.name = LocationStore.name(for: url)
         }
-        survey.isFile = Location.found(at: url) == .file
+        let found = Location.found(at: url)
+        survey.isFile = found == .file
         let isICloudDrive = Location(id: job.id, name: "", path: url.path, bookmark: nil).isICloudDrive
         survey.linked = isICloudDrive ? Location.iCloudDriveLinks(in: url) : []
         #if os(macOS)
@@ -57,7 +62,9 @@ struct LocationSurvey: Sendable {
         #endif
         let moved = url.path != job.url.path
         if !job.isRead || moved || survey.linked != job.linked {
-            survey.top = FileNode.list(url, linked: survey.linked)
+            let top = FileNode.read(url, linked: survey.linked)
+            survey.top = top.listing
+            survey.isUnreadable = found == .folder && !top.isReadable
         }
         guard !job.isRead || moved else { return survey }
         let places = [url.path] + survey.linked.map(\.url.path)
