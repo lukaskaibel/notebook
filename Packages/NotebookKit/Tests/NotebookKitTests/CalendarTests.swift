@@ -1,7 +1,7 @@
 import XCTest
 @testable import NotebookKit
 
-/// The inspector's calendar: the month as whole weeks, and which open to-dos and note reminders fall on which day.
+/// The month beside To-dos (Mac): the month as whole weeks, and which open to-dos and note reminders fall on which day.
 /// The layout tests pin their calendar (UTC, weeks from Monday or Sunday) so they read the same on any machine; the
 /// ones about to-dos use the machine's own calendar, because their dates come from Markdown as a note writes them.
 final class CalendarTests: XCTestCase {
@@ -21,11 +21,15 @@ final class CalendarTests: XCTestCase {
         try XCTUnwrap(Calendar.current.date(from: DateComponents(year: year, month: month, day: day, hour: 9)))
     }
 
-    /// A to-do row as its note line would have it.
-    private func row(_ line: String, in path: String = "/Notes/Errands.md") throws -> TodoRow {
+    /// A to-do as its note line would have it.
+    private func item(_ line: String, in path: String = "/Notes/Errands.md") throws -> TodoList.Item {
         let url = URL(fileURLWithPath: path)
         let todo = try XCTUnwrap(Todos.open(in: "- [ ] \(line)").first, "no to-do in \(line)")
-        return .todo(TodoList.Item(url: url, note: url.deletingPathExtension().lastPathComponent, modified: nil, todo: todo))
+        return TodoList.Item(url: url, note: url.deletingPathExtension().lastPathComponent, modified: nil, todo: todo)
+    }
+
+    private func row(_ line: String, in path: String = "/Notes/Errands.md") throws -> TodoRow {
+        .todo(try item(line, in: path))
     }
 
     private func reminderRow(on date: Date?, in path: String = "/Notes/Budget.md") -> TodoRow {
@@ -142,17 +146,28 @@ final class CalendarTests: XCTestCase {
         XCTAssertNil(CalendarMonth.row(matching: TodosView.dragPrefix + "not-a-row", in: rows))
     }
 
-    func testDraggedIdFromANoteNamesItsToDo() throws {
-        // A task dragged out of the note it is written in: the id carries its note, its line and what that line says,
-        // which is what the change is made from, whether or not the list has read that note again since.
-        let source = "- [ ] Buy milk 📅 2026-11-30"
-        let id = TodosView.dragPrefix + TodoReference(url: URL(fileURLWithPath: "/Notes/Errands.md"), line: 4, source: source).id
-        let todo = try XCTUnwrap(CalendarMonth.reference(matching: id))
-        XCTAssertEqual(todo.url.path, "/Notes/Errands.md")
-        XCTAssertEqual(todo.line, 4)
-        XCTAssertEqual(todo.source, source)
-        XCTAssertNil(CalendarMonth.reference(matching: TodosView.dragPrefix + reminderRow(on: nil).id), "a reminded note has no line to move")
-        XCTAssertNil(CalendarMonth.reference(matching: TodosView.dragPrefix + "not-a-reference"), "nor an id without a note, a line and its words")
-        XCTAssertNil(CalendarMonth.reference(matching: "public.text/whatever"), "nor another app's text")
+    // MARK: - The same as the list beside it
+
+    func testADayIsInTheListsOrder() throws {
+        // Untimed first, then by time, whatever order the notes have them in: To-dos' order for a day.
+        let rows = [try row("Send the map 📅 2026-11-05 14:00"), try row("Call the plumber 📅 2026-11-05 09:30"),
+                    try row("Pay rent 📅 2026-11-05"), try row("Book a table 📅 2026-11-05 09:30", in: "/Notes/Weekend.md")]
+        let words = CalendarMonth.rows(on: try day(2026, 11, 5), from: rows).compactMap { row -> String? in
+            if case .todo(let item) = row { item.todo.text } else { nil }
+        }
+        XCTAssertEqual(words, ["Pay rent", "Call the plumber", "Book a table", "Send the map"],
+                       "14:00 after 9:30, and two at 9:30 in the order of their notes")
+    }
+
+    func testLimitedToAFolderTheMonthIsToo() throws {
+        let todos = [try item("Pay rent 📅 2026-11-05", in: "/Notes/Home/Bills.md"),
+                     try item("Send the slides 📅 2026-11-05", in: "/Notes/Work/Talk.md")]
+        let notes = [NoteReminderRow(reminder: Reminder(id: UUID(), note: "/Notes/Home/Budget.md", date: try day(2026, 11, 6)),
+                                     url: URL(fileURLWithPath: "/Notes/Home/Budget.md"), name: "Budget")]
+        let home = TodoGroups.rows(todos: todos, notes: notes, in: URL(fileURLWithPath: "/Notes/Home"))
+        XCTAssertEqual(home.map(\.id), [TodoRow.note(notes[0]).id, TodoRow.todo(todos[0]).id], "only what is in Home")
+        XCTAssertEqual(TodoGroups.rows(todos: todos, notes: notes).count, 3, "and everything when To-dos isn't limited")
+        let days = CalendarMonth.days(of: home)
+        XCTAssertEqual(days[Calendar.current.startOfDay(for: try day(2026, 11, 5))]?.count, 1, "Work's to-do is on no day")
     }
 }

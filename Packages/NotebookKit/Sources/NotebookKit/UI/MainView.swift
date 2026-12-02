@@ -49,10 +49,8 @@ struct MainView: View {
         // On the split view, not in the note's column, and with toolbar content of its own: then the inspector reaches
         // the top of the window as the sidebar does, the toolbar ends at its edge, and its button sits above it. Closed,
         // the button stays at the end of the toolbar.
-        .inspector(isPresented: $workspace.showsOutline) {
+        .inspector(isPresented: $workspace.showsInspector) {
             InspectorPanel(workspace: workspace)
-                // Wide enough for seven weekday columns; the note gives the inspector none of its slack.
-                .inspectorColumnWidth(min: 220, ideal: 260, max: 360)
                 .toolbar { OutlineToolbar(workspace: workspace) }
         }
         .navigationTitle(workspace.currentTitle)
@@ -183,9 +181,9 @@ struct DocumentToolbar: ToolbarContent {
     }
 }
 
-/// The inspector's part of the toolbar: the button that shows and hides the outline (⌃⌘I), above the outline while it
-/// is open and at the end of the toolbar while it is closed, as in the system's own inspectors. To-dos and Favorites
-/// have no outline, and no button for it.
+/// The inspector's part of the toolbar: the button that shows and hides the outline, or on To-dos the month (⌃⌘I),
+/// above the inspector while it is open and at the end of the toolbar while it is closed, as in the system's own
+/// inspectors. Favorites has neither, and no button for it.
 struct OutlineToolbar: ToolbarContent {
     let workspace: Workspace
 
@@ -194,11 +192,11 @@ struct OutlineToolbar: ToolbarContent {
             ToolbarSpacer(.flexible)
             ToolbarItem {
                 Button {
-                    withAnimation(Theme.spring) { workspace.isOutlineVisible.toggle() }
+                    workspace.toggleInspector()
                 } label: {
-                    Label(workspace.isOutlineVisible ? "Hide Inspector" : "Show Inspector", systemImage: "sidebar.right")
+                    Label(workspace.inspectorTitle, systemImage: workspace.inspectorSymbol)
                 }
-                .help(workspace.isOutlineVisible ? "Hide inspector (⌃⌘I)" : "Show inspector (⌃⌘I)")
+                .help(workspace.inspectorHelp)
             }
         }
     }

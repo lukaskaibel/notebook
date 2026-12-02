@@ -5,6 +5,14 @@ versions follow [semantic versioning](https://semver.org).
 
 ## [Unreleased]
 
+### Added
+
+- On the Mac, To-dos can have the month beside it: the calendar button at the end of the toolbar, View › Show Calendar
+  or ⌃⌘I opens it on the right. A dot marks every day with an open to-do or a note reminder, `‹`, `›` and Today move
+  through the months, and a click on a day lists its to-dos and reminders under the month, to tick or open. Drag a
+  to-do from the list onto a day and its date moves in its note, keeping the time it had; ⌘Z puts the old date back.
+  With To-dos limited to a folder, the month shows only that folder's. It starts closed and stays as you leave it.
+
 ### Changed
 
 - On the Mac, the outline on the right reaches the top of the window, as the sidebar on the left does: the toolbar ends
@@ -26,14 +34,6 @@ stays ink, and sharp, in Preview and Files.
 
 ### Added
 
-- On the Mac, the inspector has two tabs: **Outline** as before, and **Calendar** — this month with a dot on every day
-  that has an open to-do or a note reminder and today ringed, `‹` and `›` and Today to move through it, and the picked
-  day's to-dos and reminders listed under it, ticked or opened from there. On the To-dos page the inspector shows the
-  month by itself, beside the list. Drag a to-do from To-dos, from that list, or from its line in the note, onto another
-  day: on its cell in the month, or anywhere else in the calendar, which takes the day already picked. Its date moves
-  in its note, keeping the time it had; ⌘Z puts the old date back. The View menu and ⌘K have
-  Show Calendar, and the button, the menu and ⌘K now say Inspector, since the inspector holds more than the outline. It
-  shows the dates your notes carry, not your Calendar app's events.
 - Deleting a note with something in it now asks first, on the Mac, iPhone and iPad, from a menu, a swipe, ⌘⌫ or ⌘K, and
   the note stays where it is until you answer. An empty note, or one with only spaces, goes right away as before, and
   so does a handwritten note with nothing on its page. Turn off Ask before deleting notes in Settings to delete every

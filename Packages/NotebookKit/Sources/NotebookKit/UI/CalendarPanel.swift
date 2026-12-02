@@ -1,22 +1,23 @@
 #if os(macOS)
 import SwiftUI
 
-/// The inspector's Calendar: one month, and under it the To-dos and reminded notes that day carries. The reading and
-/// the writing are the same as To-dos' — `CalendarMonth` for which day a row is on, `Workspace.move(_:to:)` for a drop —
-/// so a drag here rewrites the `📅` in the note, undo and all, and nothing else.
+/// The month beside To-dos, in the Mac's inspector: a dot on each day with something due, and under the month the
+/// to-dos and reminded notes of the picked day. It shows what the list beside it shows (`TodoGroups.rows`, limited to
+/// the same folder), and writes as the list does: a row dropped on a day goes through `Workspace.move(_:to:)`, so the
+/// `📅` in its note changes, undo and all, and nothing else.
 struct CalendarPanel: View {
     let workspace: Workspace
 
     /// The month under the grid, and the day whose list is under that, both at a day's start.
     @State private var month = Calendar.current.startOfDay(for: .now)
     @State private var selected = Calendar.current.startOfDay(for: .now)
-    /// True while a drag hovers over the panel outside the day cells, which takes a drop for the picked day.
-    @State private var panelTargeted = false
 
     private var grid: CalendarMonth { CalendarMonth(month: month) }
 
     var body: some View {
+        // Once per drawing: every row on its day, so each cell only looks its day up.
         let rows = rows()
+        let days = CalendarMonth.days(of: rows)
         ScrollView {
             VStack(alignment: .leading, spacing: 8) {
                 header
@@ -25,32 +26,21 @@ struct CalendarPanel: View {
                     ForEach(grid.cells) { cell in
                         CalendarDayCell(
                             cell: cell,
-                            count: CalendarMonth.rows(on: cell.date, from: rows).count,
+                            count: days[cell.date]?.count ?? 0,
                             isSelected: cell.date == selected
                         ) {
                             select(cell.date, inMonth: cell.inMonth)
                         } drop: { items in
-                            move(items, to: cell.date, in: rows)
+                            move(items, to: cell.date, rows: rows, days: days)
                         }
                     }
                 }
                 .accessibilityLabel("Calendar")
 
-                dayList(rows)
+                dayList(days[selected] ?? [])
             }
             .padding(.horizontal, 12)
             .padding(.bottom, 12)
-        }
-        // The panel stands for the picked day: a drop anywhere in it that is not on a day cell plans what was dragged
-        // for that day, so the pointer does not have to find one. A cell's own drop wins where a cell is, and the panel
-        // only lights up when the cell under the pointer refused the drag or there is no cell there.
-        .background {
-            if panelTargeted { Color.accentColor.opacity(0.10) }
-        }
-        .dropDestination(for: String.self) { items, _ in
-            move(items, to: selected, in: rows)
-        } isTargeted: { targeted in
-            withAnimation(Theme.quick) { panelTargeted = targeted }
         }
     }
 
@@ -58,8 +48,13 @@ struct CalendarPanel: View {
 
     private var header: some View {
         HStack(spacing: 6) {
-            Text(grid.month, format: .dateTime.month(.wide).year())
+            // On one line beside the buttons, in the inspector's 200 points: this year's months by their name alone,
+            // another year's short, with the year.
+            Text(grid.month, format: Calendar.current.isDate(grid.month, equalTo: .now, toGranularity: .year)
+                ? .dateTime.month(.wide) : .dateTime.month(.abbreviated).year())
                 .font(.system(size: 13, weight: .semibold))
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
             Spacer(minLength: 4)
             Button { step(-1) } label: { Image(systemName: "chevron.left") }
                 .help("Previous Month")
@@ -108,8 +103,7 @@ struct CalendarPanel: View {
     // MARK: - The day underneath
 
     @ViewBuilder
-    private func dayList(_ rows: [TodoRow]) -> some View {
-        let onDay = CalendarMonth.rows(on: selected, from: rows)
+    private func dayList(_ onDay: [TodoRow]) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(selected, format: .dateTime.weekday(.wide).day().month(.wide))
                 .font(.system(size: 11, weight: .semibold))
@@ -127,46 +121,34 @@ struct CalendarPanel: View {
 
     // MARK: - The rows, and a drop
 
-    /// The rows the grid marks, as To-dos collects them: every open to-do, and every note with a reminder. Three lines
-    /// copied from `TodosView.sections` rather than untangling that one, which is wrapped in its editing machine.
+    /// The rows the list beside it has: the notes with a reminder and the open to-dos, in the folder To-dos is limited
+    /// to, if it is. Built as `TodosView.sections` builds them.
     private func rows() -> [TodoRow] {
         _ = workspace.remindersDue
         let notes = workspace.reminders.all.map { reminder in
             let url = workspace.url(for: reminder, searching: false)
             return NoteReminderRow(reminder: reminder, url: url, name: url.map(SearchSection.displayName) ?? reminder.name)
         }
-        return workspace.todos.items.map(TodoRow.todo) + notes.map(TodoRow.note)
+        return TodoGroups.rows(todos: workspace.todos.items, notes: notes, in: workspace.todosFolder)
     }
 
-    /// What was dropped, by what it names: a To-dos row's id, or the to-do whose words were dragged out of their
-    /// note, keeping the time it had. Anything else does nothing.
-    private func move(_ items: [String], to day: Date, in rows: [TodoRow]) -> Bool {
+    /// What was dropped on a day, by what it names: a row of To-dos (one with no date too) or of the day's list,
+    /// keeping the time it had. Anything else, and a row already on that day, does nothing.
+    private func move(_ items: [String], to day: Date, rows: [TodoRow], days: [Date: [TodoRow]]) -> Bool {
         let day = Calendar.current.startOfDay(for: day)
-        let onDay = Set(CalendarMonth.rows(on: day, from: rows).map(\.id))
+        let onDay = Set((days[day] ?? []).map(\.id))
         var moved = false
         for item in items {
-            if let row = CalendarMonth.row(matching: item, in: rows) {
-                guard !onDay.contains(row.id) else { continue }
-                workspace.move(row, to: day)
-                moved = true
-            } else if let todo = reference(of: item) {
-                workspace.moveTodo(todo, to: day)
-                moved = true
-            }
+            guard let row = CalendarMonth.row(matching: item, in: rows), !onDay.contains(row.id) else { continue }
+            workspace.move(row, to: day)
+            moved = true
         }
         if moved { select(day) }
         return moved
     }
-
-    /// The to-do an item names: by the id a row of To-dos drags, or by the words of a text drag out of a note — all a
-    /// text drag carries, so the note's own selection is what places them.
-    private func reference(of item: String) -> TodoReference? {
-        if let todo = CalendarMonth.reference(matching: item) { return todo }
-        return workspace.editor.todoDragID(forDragged: item).flatMap(CalendarMonth.reference(matching:))
-    }
 }
 
-/// A day of the grid: its number, a dot when something is due on it, and the place a dragged To-dos row can go.
+/// A day of the grid: its number, a dot when something is due on it, and the place a dragged row of To-dos can go.
 private struct CalendarDayCell: View {
     let cell: CalendarMonth.Cell
     let count: Int
@@ -216,7 +198,7 @@ private struct CalendarDayCell: View {
     private var label: String {
         let day = cell.date.formatted(date: .long, time: .omitted)
         guard count > 0 else { return day }
-        return "\(day), \(count) \(count == 1 ? "task" : "tasks")"
+        return "\(day), \(count) \(count == 1 ? "to-do" : "to-dos")"
     }
 }
 
@@ -246,7 +228,7 @@ private struct CalendarDayRow: View {
                 HStack(spacing: 6) {
                     if row.hasTime, let date = row.date {
                         Text(date, format: .dateTime.hour().minute())
-                            .font(.system(size: 10).monospacedDigit())
+                            .monospacedDigit()
                             .foregroundStyle(.secondary)
                     }
                     if let note = noteName {
@@ -254,6 +236,8 @@ private struct CalendarDayRow: View {
                     }
                     Spacer(minLength: 0)
                 }
+                // The time and the note a size under the words, as in the list beside it.
+                .font(.system(size: 11))
             }
         }
         .padding(.vertical, 3)
@@ -271,11 +255,11 @@ private struct CalendarDayRow: View {
         }
     }
 
-    /// A to-do in no note has no note to link to.
+    /// A to-do in no note has no note to link to; a reminded note is named already, so its link says Note, as in the list.
     private var noteName: String? {
         switch row {
         case .todo(let item): item.isLoose ? nil : item.note
-        case .note(let note): note.name
+        case .note: "Note"
         }
     }
 

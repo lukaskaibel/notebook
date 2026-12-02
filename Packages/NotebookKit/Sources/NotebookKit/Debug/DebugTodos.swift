@@ -121,9 +121,14 @@ enum DebugTodos {
             workspace.setTodo(item.reference, due: item.todo.due, place: TodoPlace(name: parts[0].replacingOccurrences(of: "_", with: " "), latitude: latitude, longitude: longitude))
             log("placetodo \(item.todo.text): \(parts[0])")
         case "movetodo":
-            guard split.count == 2, let item = find(split[1]) else { log("movetodo: <group> <words>"); break }
+            // movetodo <group|yyyy-MM-dd> <words>: as a drag into a group of To-dos, or onto a day of the month beside it.
+            guard split.count == 2, let item = find(split[1]) else { log("movetodo: <group|yyyy-MM-dd> <words>"); break }
             let kinds: [String: TodoSection.Kind] = ["today": .today, "tomorrow": .tomorrow, "week": .week, "later": .later, "none": .someday]
-            guard let kind = kinds[split[0]], let day = TodoSection.day(for: kind) else { log("movetodo: no group \(split[0])"); break }
+            let formatter = DateFormatter()
+            formatter.dateFormat = "yyyy-MM-dd"
+            guard let day = kinds[split[0]].flatMap({ TodoSection.day(for: $0) }) ?? formatter.date(from: split[0]).map(Optional.some) else {
+                log("movetodo: no group or day \(split[0])"); break
+            }
             workspace.move(.todo(item), to: day)
             log("movetodo \(item.todo.text) to \(split[0])")
         case "deletetodo":

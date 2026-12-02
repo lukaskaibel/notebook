@@ -68,37 +68,6 @@ final class DragAndDropTests: XCTestCase {
         XCTAssertNil(contents["object"], "text goes in where it is dropped, not on lines of its own")
     }
 
-    /// Dragging an open to-do's words out of the note carries, besides its text, the id the inspector's calendar
-    /// moves the to-do by.
-    func testADraggedToDoCarriesItsCalendarId() throws {
-        let h = EditorHarness("- [ ] Buy milk\n\n- [x] Done already\n\nPlain words")
-        h.noteURL = h.folder.appendingPathComponent("Errands.md")
-        let milk = h.range(of: "Buy milk")
-        let id = try XCTUnwrap(h.editor.todoDragID(for: milk), "the words of an open to-do")
-        let todo = try XCTUnwrap(CalendarMonth.reference(matching: id), "and the calendar reads it back")
-        XCTAssertEqual(todo.url.lastPathComponent, "Errands.md")
-        XCTAssertEqual(todo.line, 0)
-        XCTAssertEqual(todo.source, "- [ ] Buy milk")
-        XCTAssertNil(h.editor.todoDragID(for: h.range(of: "Plain words")), "ordinary text is just text")
-        XCTAssertNil(h.editor.todoDragID(for: h.range(of: "Done already")), "a ticked to-do keeps its day")
-        XCTAssertNil(h.editor.todoDragID(for: NSRange(location: 0, length: h.text.count)), "and a selection across lines is not one to-do")
-        h.noteURL = nil
-        XCTAssertNil(h.editor.todoDragID(for: milk), "text with no note of its own can't be scheduled")
-    }
-
-    /// The other half of that drag, on the calendar's side: a text drag carries only its words, so the note's selection
-    /// and those words together name the to-do to move.
-    func testWordsDraggedToTheCalendarNameTheirToDo() throws {
-        let h = EditorHarness("- [ ] Buy milk\n\nPlain words")
-        h.noteURL = h.folder.appendingPathComponent("Errands.md")
-        h.select(h.range(of: "Buy milk"))
-        let id = try XCTUnwrap(h.editor.todoDragID(forDragged: "Buy milk"))
-        XCTAssertEqual(CalendarMonth.reference(matching: id)?.line, 0)
-        XCTAssertNil(h.editor.todoDragID(forDragged: "Sell milk"), "words that are not the selection move nothing")
-        h.select(h.range(of: "Plain words"))
-        XCTAssertNil(h.editor.todoDragID(forDragged: "Plain words"), "and plain words stay just text")
-    }
-
     // MARK: - Dropping in its note
 
     func testAPictureDroppedOnALineGoesBeforeIt() {

@@ -194,23 +194,16 @@ extension Workspace {
                                        keys: ["⌃", "⌘", "S"]) { [self] in
                 withAnimation(Theme.spring) { isSidebarVisible.toggle() }
             })
-            // The iPad's inspector has the outline alone, so only the Mac's is named for what it now holds.
             #if os(macOS)
-            let inspector = isOutlineVisible ? "Hide Inspector" : "Show Inspector"
+            // On the Mac's To-dos the inspector is the month beside the list.
+            list.append(PaletteCommand(id: "outline", title: inspectorTitle, symbol: inspectorSymbol, section: view,
+                                       keys: ["⌃", "⌘", "I"], keywords: showsTodos ? ["inspector", "month", "dates"] : ["inspector", "headings"]) { [self] in
+                toggleInspector()
+            })
             #else
-            let inspector = isOutlineVisible ? "Hide Outline" : "Show Outline"
-            #endif
-            list.append(PaletteCommand(id: "outline", title: inspector, symbol: "sidebar.right", section: view,
+            list.append(PaletteCommand(id: "outline", title: isOutlineVisible ? "Hide Outline" : "Show Outline", symbol: "sidebar.right", section: view,
                                        keys: ["⌃", "⌘", "I"], keywords: ["inspector", "headings"]) { [self] in
                 withAnimation(Theme.spring) { isOutlineVisible.toggle() }
-            })
-            #if os(macOS)
-            list.append(PaletteCommand(id: "calendar", title: "Show Calendar", symbol: "calendar", section: view,
-                                       keywords: ["inspector", "month", "schedule", "dates"]) { [self] in
-                withAnimation(Theme.spring) {
-                    inspectorTab = .calendar
-                    isOutlineVisible = true
-                }
             })
             #endif
         }

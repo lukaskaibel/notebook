@@ -43,34 +43,21 @@ struct EmptyState: View {
 }
 
 #if os(macOS)
-/// The Mac inspector: either the note's outline or the calendar of the dates the notes carry. Which one it last showed
-/// is remembered. The iPad's inspector has the outline alone, so it asks for `OutlinePanel` directly.
+/// The Mac inspector: the note's outline, or beside To-dos, which has no note to outline, the month its to-dos fall
+/// on. The iPad's inspector has the outline alone, so it asks for `OutlinePanel` directly.
 struct InspectorPanel: View {
-    @Bindable var workspace: Workspace
+    let workspace: Workspace
 
     var body: some View {
-        // With To-dos in front there is no note to outline, so the month is the whole inspector: the segment control
-        // would only offer a panel that has nothing in it.
-        if workspace.showsTodos {
-            CalendarPanel(workspace: workspace)
-        } else {
-            VStack(spacing: 0) {
-                Picker("Inspector", selection: $workspace.inspectorTab) {
-                    Text("Outline").tag(Workspace.InspectorTab.outline)
-                    Text("Calendar").tag(Workspace.InspectorTab.calendar)
-                }
-                .pickerStyle(.segmented)
-                .labelsHidden()
-                .padding(.horizontal, 12)
-                .padding(.top, 10)
-                .padding(.bottom, 4)
-
-                switch workspace.inspectorTab {
-                case .outline: OutlinePanel(workspace: workspace, showsHeader: false)
-                case .calendar: CalendarPanel(workspace: workspace)
-                }
+        // One width for both: the column keeps the width it has when To-dos and a note take turns in it.
+        Group {
+            if workspace.showsTodos {
+                CalendarPanel(workspace: workspace)
+            } else {
+                OutlinePanel(workspace: workspace)
             }
         }
+        .inspectorColumnWidth(min: 200, ideal: 200, max: 360)
     }
 }
 #endif

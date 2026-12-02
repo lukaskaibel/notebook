@@ -132,19 +132,41 @@ public final class Workspace: NSObject {
     var isOutlineVisible = UserDefaults.standard.object(forKey: "showsOutline") as? Bool ?? Workspace.showsOutlineAtFirst {
         didSet { UserDefaults.standard.set(isOutlineVisible, forKey: "showsOutline") }
     }
-    /// The inspector's panels on the Mac: the outline, and the calendar of the dates the notes carry.
-    enum InspectorTab: String { case outline, calendar }
-    /// Which of them the inspector shows. The iPad's inspector has the outline alone, so it never reads this.
-    var inspectorTab: InspectorTab = InspectorTab(rawValue: UserDefaults.standard.string(forKey: "inspectorTab") ?? "") ?? .outline {
-        didSet { UserDefaults.standard.set(inspectorTab.rawValue, forKey: "inspectorTab") }
-    }
-    /// The inspector as the window shows it: Favorites has nothing for it to show, so it makes way there and comes back
-    /// with the next note. To-dos keeps it, since its calendar is where a to-do is dropped on a day.
+    /// The outline as the window shows it: To-dos has none, so the inspector makes way for it and comes back with the
+    /// next note.
     var showsOutline: Bool {
-        get { isOutlineVisible && !showsFavorites }
-        set { if !showsFavorites { isOutlineVisible = newValue } }
+        get { isOutlineVisible && !showsTodos && !showsFavorites }
+        set { if !showsTodos, !showsFavorites { isOutlineVisible = newValue } }
     }
     #if os(macOS)
+    /// The month beside To-dos on the Mac (`CalendarPanel`), shown and hidden on its own: closed at first, so To-dos
+    /// looks as it always has until the month is asked for, and then kept open or closed as it was left.
+    var isTodosCalendarVisible = UserDefaults.standard.bool(forKey: "showsTodosCalendar") {
+        didSet { UserDefaults.standard.set(isTodosCalendarVisible, forKey: "showsTodosCalendar") }
+    }
+    /// The Mac's inspector as the window shows it: the note's outline, or on To-dos the month. Favorites has neither.
+    var showsInspector: Bool {
+        get { showsTodos ? isTodosCalendarVisible : showsOutline }
+        set { if showsTodos { isTodosCalendarVisible = newValue } else { showsOutline = newValue } }
+    }
+    /// What ⌃⌘I, the View menu, ⌘K and the inspector's button do: the month on To-dos, the outline anywhere else.
+    func toggleInspector() {
+        withAnimation(Theme.spring) {
+            if showsTodos { isTodosCalendarVisible.toggle() } else { isOutlineVisible.toggle() }
+        }
+    }
+    /// The inspector's name in the View menu, ⌘K and its button: Show or Hide, Outline or Calendar.
+    var inspectorTitle: String {
+        if showsTodos { return isTodosCalendarVisible ? "Hide Calendar" : "Show Calendar" }
+        return isOutlineVisible ? "Hide Outline" : "Show Outline"
+    }
+    var inspectorSymbol: String { showsTodos ? "calendar" : "sidebar.right" }
+    /// The button's tooltip, in the sentence case of the other tooltips: "Show calendar (⌃⌘I)".
+    var inspectorHelp: String {
+        let showing = showsTodos ? isTodosCalendarVisible : isOutlineVisible
+        return "\(showing ? "Hide" : "Show") \(showsTodos ? "calendar" : "outline") (⌃⌘I)"
+    }
+
     private static let showsOutlineAtFirst = true
     #else
     private static let showsOutlineAtFirst = false
@@ -3121,10 +3143,6 @@ extension Workspace: EditorControllerDelegate {
 
     public func editorNoteName(_ editor: EditorController) -> String {
         currentURL?.deletingPathExtension().lastPathComponent ?? "Note"
-    }
-
-    public func editorNoteURL(_ editor: EditorController) -> URL? {
-        note?.url
     }
 
     public func editorShowReminder(_ editor: EditorController) {

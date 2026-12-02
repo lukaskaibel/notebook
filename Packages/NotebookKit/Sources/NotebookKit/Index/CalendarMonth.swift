@@ -1,6 +1,6 @@
 import Foundation
 
-/// One month for the inspector's calendar: its days as whole weeks, and which To-dos fall on which day.
+/// One month for the calendar beside To-dos (Mac): its days as whole weeks, and which To-dos fall on which day.
 /// Only the reading, so the panel that draws it stays small and the dates can be tested on their own.
 /// Not the `MonthGrid` of the schedule popover: that one is a picker and leaves the days before today out, while a
 /// calendar has to show them and take a drop on any of them.
@@ -48,29 +48,28 @@ struct CalendarMonth {
         calendar.date(byAdding: .month, value: months, to: month) ?? month
     }
 
-    /// The rows due on `day`, those without a time first, as To-dos orders a day.
-    static func rows(on day: Date, from rows: [TodoRow], calendar: Calendar = .current) -> [TodoRow] {
-        let day = calendar.startOfDay(for: day)
-        let onDay = rows.filter { dueDay(of: $0, calendar: calendar) == day }
-        return onDay.filter { !$0.hasTime } + onDay.filter { $0.hasTime }
+    /// The rows with a day, by that day (its start), each day's rows in To-dos' order (`TodoGroups.ordered`): those
+    /// without a time first, then by time. Made once for the month, so a cell only looks its day up.
+    static func days(of rows: [TodoRow], calendar: Calendar = .current) -> [Date: [TodoRow]] {
+        var days: [Date: [TodoRow]] = [:]
+        for row in rows {
+            guard let day = dueDay(of: row, calendar: calendar) else { continue }
+            days[day, default: []].append(row)
+        }
+        return days.mapValues { TodoGroups.ordered($0, calendar: calendar) }
     }
 
-    /// The row a dragged id names — one of To-dos' rows, or one of the calendar's own. Nil when the id is something
+    /// The rows due on `day`, in To-dos' order.
+    static func rows(on day: Date, from rows: [TodoRow], calendar: Calendar = .current) -> [TodoRow] {
+        days(of: rows, calendar: calendar)[calendar.startOfDay(for: day)] ?? []
+    }
+
+    /// The row a dragged id names: one of To-dos' rows, or one of the calendar's own. Nil when the id is something
     /// else's: a file or plain text dropped on a cell does nothing.
     static func row(matching id: String, in rows: [TodoRow]) -> TodoRow? {
         guard id.hasPrefix(TodosView.dragPrefix) else { return nil }
         let id = String(id.dropFirst(TodosView.dragPrefix.count))
         return rows.first { $0.id == id }
-    }
-
-    /// The to-do a dragged id names, read straight from it: for a task dragged out of the note it is written in, which
-    /// the list may not have caught up with, so it is none of the rows above. Nil for an id that isn't a to-do's — a
-    /// file or plain text, or a reminded note's row.
-    static func reference(matching id: String) -> TodoReference? {
-        guard id.hasPrefix(TodosView.dragPrefix) else { return nil }
-        let parts = String(id.dropFirst(TodosView.dragPrefix.count)).components(separatedBy: "\0")
-        guard parts.count == 3, let line = Int(parts[1]) else { return nil }
-        return TodoReference(url: URL(fileURLWithPath: parts[0]), line: line, source: parts[2])
     }
 
     /// The day a row belongs to, at its start. Not `TodoRow.date`, which reads a to-do's day in `Calendar.current`:

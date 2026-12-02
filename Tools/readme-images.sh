@@ -136,11 +136,10 @@ for theme in dark light; do
   say "open Inbox/Errands.md"; sleep 1.2
   say "remindtodo plasters"; sleep 3; shot "todo-reminder-$theme"
   say "remindme close"; sleep 0.5
-  # The month beside the To-dos list, which is what the inspector shows while To-dos is open: a dot on each day with an
-  # open to-do, today ringed, and today's to-dos listed under the month — a task drops on another day from the list,
-  # from that list, or from its line in a note.
-  say "sidebartop" "showtodos"; sleep 1.5; shot "calendar-$theme"
-  say "inspector outline"; sleep 0.5
+  # To-dos with the month beside it: a dot on each day with an open to-do, today ringed, and today's to-dos listed
+  # under the month. Closed again afterwards, as it starts.
+  say "sidebartop" "showtodos" "inspector"; sleep 1.5; shot "calendar-$theme"
+  say "inspector hide"; sleep 0.5
 
   say "open Personal/Weekend.md"; sleep 1.5
   rm -f "$raw/typing-$theme.mov"

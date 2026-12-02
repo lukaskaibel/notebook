@@ -123,24 +123,14 @@ public struct NotebookScene: Scene {
                 }
                 .keyboardShortcut("s", modifiers: [.command, .control])
                 .disabled(workspace.locations.isEmpty)
+                // The outline, or on To-dos the month beside it.
                 Button {
-                    workspace.inMainWindow { withAnimation(Theme.spring) { workspace.isOutlineVisible.toggle() } }
+                    workspace.inMainWindow { workspace.toggleInspector() }
                 } label: {
-                    Label(workspace.isOutlineVisible ? "Hide Inspector" : "Show Inspector", systemImage: "sidebar.right")
+                    Label(workspace.inspectorTitle, systemImage: workspace.inspectorSymbol)
                 }
                 .keyboardShortcut("i", modifiers: [.command, .control])
-                .disabled(workspace.locations.isEmpty || workspace.showsTodos || workspace.showsFavorites)
-                Button {
-                    workspace.inMainWindow {
-                        withAnimation(Theme.spring) {
-                            workspace.inspectorTab = .calendar
-                            workspace.isOutlineVisible = true
-                        }
-                    }
-                } label: {
-                    Label("Show Calendar", systemImage: "calendar")
-                }
-                .disabled(workspace.locations.isEmpty || workspace.showsTodos || workspace.showsFavorites)
+                .disabled(workspace.locations.isEmpty || workspace.showsFavorites)
                 Divider()
                 SortByPicker(folder: workspace.folderInView)
                 Toggle(isOn: $settings.foldersFirst) { Label("Keep Folders on Top", systemImage: "folder") }
