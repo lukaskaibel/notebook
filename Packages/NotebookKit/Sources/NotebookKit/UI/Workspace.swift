@@ -1954,9 +1954,9 @@ public final class Workspace: NSObject {
 
     /// Where a new note goes: next to the open one, into the folder selected in the sidebar, or the default folder.
     var folderForNewNote: URL? {
-        if let selectedFolder { return noteCreationFolder(selectedFolder) }
+        if let selectedFolder { return selectedFolder }
         // Not next to a file kept on its own: Notebook has that file, not its folder.
-        if let currentURL, !isKept(currentURL) { return noteCreationFolder(currentURL.deletingLastPathComponent()) }
+        if let currentURL, !isKept(currentURL) { return currentURL.deletingLastPathComponent() }
         return defaultFolder
     }
 
@@ -1968,42 +1968,34 @@ public final class Workspace: NSObject {
     /// Where new notes made outside a folder go: the folder chosen in Settings while it is in a location, or the Inbox.
     var defaultFolder: URL? {
         if let chosen = chosenDefaultFolder.map({ URL(fileURLWithPath: $0, isDirectory: true) }), location(containing: chosen) != nil {
-            return noteCreationFolder(chosen)
+            return chosen
         }
         return inboxFolder
     }
 
-    /// The Inbox at the top of the first location, made with the first note put in it. In the app's own iOS
-    /// Documents folder, Inbox belongs to the system's document imports and cannot be written: use Notes there.
+    /// The Inbox at the top of the first location, made with the first note put in it. Notes, where that is the Inbox
+    /// iOS keeps in Notebook's own folder on this iPhone or iPad for files other apps send it (`Location.inbox`).
     var inboxFolder: URL? {
         guard let location = locations.first else { return nil }
+        let inbox = location.url.appendingPathComponent("Inbox", isDirectory: true)
         #if os(iOS)
-        return Location.defaultNotesFolder(in: location.url, documents: Self.onDeviceFolder)
+        return Location.inbox(inbox, documents: Self.onDeviceFolder)
         #else
-        return location.url.appendingPathComponent("Inbox", isDirectory: true)
+        return inbox
         #endif
     }
 
-    /// A new note redirected from the app's import Inbox must remain in the sidebar even when that Inbox
-    /// was the only folder added. Add just its writable sibling, after creation succeeds, rather than widening
-    /// the old location to all of Documents. The documents argument also permits a temporary test library.
-    func showCreatedNotesFolder(_ folder: URL, documents: URL) {
-        guard Location.isFolder(folder, documents.appendingPathComponent("Notes", isDirectory: true)),
-              location(containing: folder) == nil else { return }
-        addLocation(folder)
-    }
-
-    private func noteCreationFolder(_ folder: URL) -> URL {
-        #if os(iOS)
-        Location.noteCreationFolder(folder, documents: Self.onDeviceFolder)
-        #else
-        folder
-        #endif
+    /// Why a new note couldn't be written, for its alert: the system's own sentence when it has one, which names the file
+    /// and the folder and says what stopped it (no permission, a full disk); Notebook's when the error is a file
+    /// provider's, whose text is a code.
+    private func whyNotMade(in folder: URL, _ error: Error) -> String {
+        let error = error as NSError
+        return error.domain == NSCocoaErrorDomain ? error.localizedDescription : "Notebook can’t write in “\(folderName(folder))”."
     }
 
     /// Settings' default folder; the Inbox, or nil, goes back to having none chosen.
     func chooseDefaultFolder(_ folder: URL?) {
-        let folder = folder.map { noteCreationFolder($0.standardizedFileURL) }
+        let folder = folder?.standardizedFileURL
         chosenDefaultFolder = folder.flatMap { folder in inboxFolder.map { FileNode.samePath($0, folder) } == true ? nil : folder.path }
         if !temporaryLocations { UserDefaults.standard.set(chosenDefaultFolder, forKey: "defaultFolder") }
     }
@@ -2135,15 +2127,9 @@ public final class Workspace: NSObject {
             change.made = made?.snapshot
             changeDone(change, to: made?.url)
             guard let made else {
-                if case .failure(let error) = result {
-                    report("The note couldn’t be made.",
-                           "Notebook can’t write in “\(folderName(chosen))”." + "\n\n" + error.localizedDescription)
-                }
+                if case .failure(let error) = result { report("The note couldn’t be made.", whyNotMade(in: chosen, error)) }
                 return nil
             }
-            #if os(iOS)
-            showCreatedNotesFolder(made.folder, documents: Self.onDeviceFolder)
-            #endif
             // The Inbox, made for the first note in it, shows too.
             let folder = made.folder
             let parent = folder.deletingLastPathComponent()
@@ -2186,15 +2172,9 @@ public final class Workspace: NSObject {
             change.made = made?.snapshot
             changeDone(change, to: made?.url)
             guard let made else {
-                if case .failure(let error) = result {
-                    report("The handwritten note couldn’t be made.",
-                           "Notebook can’t write in “\(folderName(chosen))”." + "\n\n" + error.localizedDescription)
-                }
+                if case .failure(let error) = result { report("The handwritten note couldn’t be made.", whyNotMade(in: chosen, error)) }
                 return nil
             }
-            #if os(iOS)
-            showCreatedNotesFolder(made.folder, documents: Self.onDeviceFolder)
-            #endif
             let folder = made.folder
             let parent = folder.deletingLastPathComponent()
             showChanges(in: made.folderListing != nil ? [parent, folder] : [folder],
@@ -2510,16 +2490,12 @@ public final class Workspace: NSObject {
     /// The folders Settings offers as the default folder: Move To's, with the Inbox among the first location's folders
     /// before its first note has made it.
     var defaultFolderChoices: [(location: Location, folders: [(url: URL, name: String, depth: Int)])] {
-        defaultFolderChoices(inbox: inboxFolder)
-    }
-
-    func defaultFolderChoices(inbox: URL?) -> [(location: Location, folders: [(url: URL, name: String, depth: Int)])] {
-        currentMoveFolders().targets.enumerated().map { number, target in
-            var folders = target.folders.filter { FileNode.samePath($0.url, noteCreationFolder($0.url)) }
-                .map { (url: $0.url, name: $0.name, depth: $0.depth) }
-            let isShownElsewhere = inbox.flatMap { location(containing: $0) }.map { $0.id != target.location.id } ?? false
-            if number == 0, let inbox, !isShownElsewhere, !folders.contains(where: { FileNode.samePath($0.url, inbox) }) {
-                let name = inbox.lastPathComponent == "Notes" ? "Notes" : "Inbox"
+        let inbox = inboxFolder
+        return currentMoveFolders().targets.enumerated().map { number, target in
+            var folders = target.folders.map { (url: $0.url, name: $0.name, depth: $0.depth) }
+            if number == 0, let inbox, !folders.contains(where: { FileNode.samePath($0.url, inbox) }) {
+                // Inbox, or Notes on this iPhone or iPad (`inboxFolder`).
+                let name = inbox.lastPathComponent
                 let place = folders.firstIndex { $0.depth == 0 && $0.name.localizedStandardCompare(name) == .orderedDescending } ?? folders.endIndex
                 folders.insert((inbox, name, 0), at: place)
             }

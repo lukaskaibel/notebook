@@ -25,6 +25,16 @@ versions follow [semantic versioning](https://semver.org).
   gave up the access the Files app's picker gives right after you chose the folder, so it couldn't read it and showed
   it as Empty, also after Notebook was quit. A folder Notebook can't read now says so, with Choose Again…, which opens
   the picker at it: tap Open there and its notes show, also for a folder you chose with 1.3.0 or 1.4.0.
+- On iPhone and iPad, with your notes kept on the iPhone or iPad itself, a new note made outside a folder goes to a
+  Notes folder there instead of Inbox. iOS keeps that Inbox for the files other apps send Notebook, from Mail or
+  AirDrop, and an app can't add files to it. In iCloud Drive or a folder you chose, Inbox stays where they go.
+- When a new note can't be made, the alert says why, such as no permission or a full disk, where it only said that
+  Notebook couldn't write in the folder. A new note never takes the place of a file that came under the same name at
+  the same moment, from another device, say.
+- In the outline on iPhone and iPad, Remind Me opens in a sheet, as it does from a note's menu, so its times and buttons
+  stay inside the window.
+- On iPhone and iPad, a folder chosen in the picker that isn't there any more, or is in an app that wants you to sign in
+  first, says so, rather than that its app gives other apps only single files.
 
 ## [1.4.0] – not released yet
 

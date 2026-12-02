@@ -562,7 +562,8 @@ screens.
 - **Notes are files.** The title is the file name: rename a note by editing its title, and links to it in other notes
   follow, as they do when you move it or rename or move its folder. New notes go into the folder you're in; made
   anywhere else, they go to the default folder you choose in Settings, an Inbox at the top of the first folder you
-  opened until you do. One you leave empty goes away again.
+  opened until you do: a Notes folder when that is Notebook's own on an iPhone or iPad, where iOS keeps the Inbox for
+  files other apps send. One you leave empty goes away again.
 - **Markdown and AsciiDoc.** A `.md` note is Markdown and a `.adoc` note AsciiDoc, each shown and typed in its own
   marks, with its to-dos in To-dos, its headings in search and the outline, and its links following moves. See
   [AsciiDoc too](#asciidoc-too).

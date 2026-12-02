@@ -96,19 +96,13 @@ public struct Location: Identifiable, Codable, Equatable, Sendable {
         HiddenFolders.withoutPrivate(url.standardizedFileURL.path) == HiddenFolders.withoutPrivate(other.standardizedFileURL.path)
     }
 
-    /// Only the app's own Documents/Inbox is reserved by iOS for files opened from other apps. Keep imported
-    /// files there intact, while new notes and previously saved defaults use a writable sibling. An Inbox in
-    /// iCloud Drive or any other chosen folder keeps its name and location.
-    static func noteCreationFolder(_ folder: URL, documents: URL) -> URL {
-        guard isFolder(folder, documents.appendingPathComponent("Inbox", isDirectory: true)) else { return folder }
+    /// Where new notes go when none is chosen, for `inbox` at the top of the first location: Notes in its place when it is
+    /// the Inbox in Notebook's own folder on an iPhone or iPad (`documents`). iOS keeps that one for files other apps
+    /// send Notebook, from Mail or AirDrop, and an app can't write new files in it. An Inbox anywhere else, in iCloud
+    /// Drive or a folder inside Notebook's own, is a folder like any other.
+    static func inbox(_ inbox: URL, documents: URL) -> URL {
+        guard isFolder(inbox, documents.appendingPathComponent("Inbox", isDirectory: true)) else { return inbox }
         return documents.appendingPathComponent("Notes", isDirectory: true)
-    }
-
-    /// The default under a location, including the unusual case that only the app's import Inbox was added.
-    static func defaultNotesFolder(in root: URL, documents: URL) -> URL {
-        let writable = noteCreationFolder(root, documents: documents)
-        if !isFolder(writable, root) { return writable }
-        return noteCreationFolder(root.appendingPathComponent("Inbox", isDirectory: true), documents: documents)
     }
 
     /// What is at a folder's address, looked at without reading the folder. A folder chosen from some apps is a `file`:

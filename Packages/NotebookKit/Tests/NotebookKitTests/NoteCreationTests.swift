@@ -86,7 +86,9 @@ final class NoteCreationTests: XCTestCase {
         XCTAssertEqual(document.pageCount, 1)
     }
 
-    func testOnlyTheAppsOwnImportInboxIsRedirected() throws {
+    /// New notes made outside a folder go to Notes where the Inbox would be the one iOS keeps in Notebook's own folder
+    /// for files other apps send it; any other Inbox, and the files in that one, stay as they are.
+    func testOnlyTheInboxIOSKeepsIsReplacedByNotes() throws {
         let documents = base.appendingPathComponent("App/Documents", isDirectory: true)
         let inbox = documents.appendingPathComponent("Inbox", isDirectory: true)
         let imported = inbox.appendingPathComponent("Imported.md")
@@ -94,13 +96,21 @@ final class NoteCreationTests: XCTestCase {
         try "Imported content".write(to: imported, atomically: true, encoding: .utf8)
         let notes = documents.appendingPathComponent("Notes", isDirectory: true)
 
-        XCTAssertEqual(Location.noteCreationFolder(inbox, documents: documents), notes)
-        XCTAssertEqual(Location.noteCreationFolder(URL(fileURLWithPath: "/private" + inbox.path), documents: documents), notes)
+        XCTAssertEqual(Location.inbox(inbox, documents: documents), notes)
+        XCTAssertEqual(Location.inbox(URL(fileURLWithPath: "/private" + inbox.path), documents: documents), notes)
         let cloudInbox = base.appendingPathComponent("iCloud Drive/Inbox", isDirectory: true)
-        XCTAssertEqual(Location.noteCreationFolder(cloudInbox, documents: documents), cloudInbox)
+        XCTAssertEqual(Location.inbox(cloudInbox, documents: documents), cloudInbox)
         let nested = documents.appendingPathComponent("Project/Inbox", isDirectory: true)
-        XCTAssertEqual(Location.noteCreationFolder(nested, documents: documents), nested)
-        XCTAssertEqual(Location.noteCreationFolder(documents, documents: documents), documents)
+        XCTAssertEqual(Location.inbox(nested, documents: documents), nested)
         XCTAssertEqual(try String(contentsOf: imported, encoding: .utf8), "Imported content")
+    }
+
+    /// A folder made for a note that then can't be written goes again, rather than staying behind empty.
+    func testAFolderMadeForANoteThatFailsIsTakenBack() throws {
+        let folder = base.appendingPathComponent("New/Inbox", isDirectory: true)
+        // A title kept to 200 characters, but of four bytes each: a longer name than the file system takes.
+        let result = FileOperations.createNoteResult(in: folder, title: String(repeating: "🗒", count: 200))
+        guard case .failure = result else { return XCTFail("a name longer than the file system takes was written") }
+        XCTAssertFalse(FileManager.default.fileExists(atPath: folder.path))
     }
 }
