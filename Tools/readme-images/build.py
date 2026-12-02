@@ -117,6 +117,8 @@ for theme in [] if only == "devices" else ["dark", "light"]:
     # from one at a place.
     webp(place(window(f"todos-{theme}"), theme, (130, 110), 1800), f"todos-{theme}")
     webp(place(window(f"todo-reminder-{theme}"), theme, (130, 110), 1800), f"todo-reminder-{theme}")
+    # To-dos with the month beside it: dots on the days with open to-dos, today ringed, today's to-dos below.
+    webp(place(window(f"calendar-{theme}"), theme, (130, 110), 1800), f"calendar-{theme}")
     webp(place(crop_card(window(f"todo-editing-{theme}"), TODO_EDITING_BOX, theme), theme, (110, 90), 1400, rim=False),
          f"todo-editing-{theme}")
     webp(place(window(f"quicklook-{theme}"), theme, (130, 110), 1800), f"quicklook-{theme}")

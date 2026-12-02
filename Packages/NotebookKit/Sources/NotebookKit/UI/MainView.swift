@@ -43,12 +43,15 @@ struct MainView: View {
             .navigationSplitViewColumnWidth(min: 200, ideal: 250, max: 400)
         } detail: {
             DetailColumn(workspace: workspace)
-                .inspector(isPresented: $workspace.showsOutline) {
-                    OutlinePanel(workspace: workspace)
-                        .inspectorColumnWidth(min: 200, ideal: 240, max: 360)
-                }
                 .toolbar { DocumentToolbar(workspace: workspace) }
                 .toolbar(removing: .title)
+        }
+        // On the split view, not in the note's column, and with toolbar content of its own: then the inspector reaches
+        // the top of the window as the sidebar does, the toolbar ends at its edge, and its button sits above it. Closed,
+        // the button stays at the end of the toolbar.
+        .inspector(isPresented: $workspace.showsInspector) {
+            InspectorPanel(workspace: workspace)
+                .toolbar { OutlineToolbar(workspace: workspace) }
         }
         .navigationTitle(workspace.currentTitle)
         .overlay { PaletteHost(workspace: workspace, actions: paletteActions) }
@@ -79,8 +82,8 @@ struct MainView: View {
 
 // MARK: - Toolbar
 
-/// As in Notes: back, forward and a new note on the left; the note's tools in the middle; sharing, more and the outline
-/// on the right. Search is at the top of the sidebar.
+/// As in Notes: back, forward and a new note on the left; the note's tools in the middle; sharing and more on the
+/// right, and the outline's button after them (`OutlineToolbar`). Search is at the top of the sidebar.
 struct DocumentToolbar: ToolbarContent {
     let workspace: Workspace
 
@@ -174,15 +177,26 @@ struct DocumentToolbar: ToolbarContent {
                 Button { workspace.newTodoRequest += 1 } label: { Label("New To-do", systemImage: "plus") }
                     .help("New to-do for today")
             }
-        } else if !workspace.showsFavorites {
-            ToolbarSpacer(.fixed)
+        }
+    }
+}
+
+/// The inspector's part of the toolbar: the button that shows and hides the outline, or on To-dos the month (⌃⌘I),
+/// above the inspector while it is open and at the end of the toolbar while it is closed, as in the system's own
+/// inspectors. Favorites has neither, and no button for it.
+struct OutlineToolbar: ToolbarContent {
+    let workspace: Workspace
+
+    var body: some ToolbarContent {
+        if !workspace.showsFavorites {
+            ToolbarSpacer(.flexible)
             ToolbarItem {
                 Button {
-                    withAnimation(Theme.spring) { workspace.isOutlineVisible.toggle() }
+                    workspace.toggleInspector()
                 } label: {
-                    Label(workspace.isOutlineVisible ? "Hide Outline" : "Show Outline", systemImage: "sidebar.right")
+                    Label(workspace.inspectorTitle, systemImage: workspace.inspectorSymbol)
                 }
-                .help(workspace.isOutlineVisible ? "Hide outline (⌃⌘I)" : "Show outline (⌃⌘I)")
+                .help(workspace.inspectorHelp)
             }
         }
     }

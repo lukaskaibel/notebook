@@ -387,23 +387,32 @@ enum TodoGroups {
     static func sections(todos: [TodoList.Item], notes: [NoteReminderRow], in folder: URL? = nil, now: Date = .now,
                          calendar: Calendar = .current) -> [TodoSection] {
         var groups: [TodoSection.Kind: [TodoRow]] = [:]
-        for row in notes.map(TodoRow.note) + todos.map(TodoRow.todo) where folder.map(row.isInside) ?? true {
+        for row in rows(todos: todos, notes: notes, in: folder) {
             groups[kind(of: row, now: now, calendar: calendar), default: []].append(row)
         }
         return TodoSection.Kind.allCases.compactMap { kind in
             guard var rows = groups[kind] else { return nil }
-            if kind != .someday {
-                // Stable: rows at the same time keep the order of their notes.
-                rows = rows.enumerated().sorted { a, b in
-                    let aDay = calendar.startOfDay(for: a.element.date ?? now), bDay = calendar.startOfDay(for: b.element.date ?? now)
-                    if aDay != bDay { return aDay < bDay }
-                    if a.element.hasTime != b.element.hasTime { return !a.element.hasTime }
-                    if a.element.date != b.element.date { return (a.element.date ?? now) < (b.element.date ?? now) }
-                    return a.offset < b.offset
-                }.map(\.element)
-            }
+            if kind != .someday { rows = ordered(rows, now: now, calendar: calendar) }
             return TodoSection(kind: kind, rows: rows)
         }
+    }
+
+    /// The rows To-dos lists, notes with a reminder first and then the to-dos, each in the order they come; only those
+    /// in `folder` and the folders in it when one is given. The month beside To-dos (Mac) shows the same.
+    static func rows(todos: [TodoList.Item], notes: [NoteReminderRow], in folder: URL? = nil) -> [TodoRow] {
+        (notes.map(TodoRow.note) + todos.map(TodoRow.todo)).filter { folder.map($0.isInside) ?? true }
+    }
+
+    /// Dated rows in To-dos' order: by day, on a day those without a time first, then by time. Stable: rows at the same
+    /// time keep the order of their notes.
+    static func ordered(_ rows: [TodoRow], now: Date = .now, calendar: Calendar = .current) -> [TodoRow] {
+        rows.enumerated().sorted { a, b in
+            let aDay = calendar.startOfDay(for: a.element.date ?? now), bDay = calendar.startOfDay(for: b.element.date ?? now)
+            if aDay != bDay { return aDay < bDay }
+            if a.element.hasTime != b.element.hasTime { return !a.element.hasTime }
+            if a.element.date != b.element.date { return (a.element.date ?? now) < (b.element.date ?? now) }
+            return a.offset < b.offset
+        }.map(\.element)
     }
 
     /// A row ticked a moment ago, which its group no longer has, back in it where it was while it shows ticked: after

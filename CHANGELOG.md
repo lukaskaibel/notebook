@@ -7,6 +7,33 @@ versions follow [semantic versioning](https://semver.org).
 
 ### Added
 
+- On the Mac, To-dos can have the month beside it: the calendar button at the end of the toolbar, View › Show Calendar
+  or ⌃⌘I opens it on the right. A dot marks every day with an open to-do or a note reminder, `‹`, `›` and Today move
+  through the months, and a click on a day lists its to-dos and reminders under the month, to tick or open. Drag a
+  to-do from the list onto a day and its date moves in its note, keeping the time it had; ⌘Z puts the old date back.
+  With To-dos limited to a folder, the month shows only that folder's. It starts closed and stays as you leave it.
+
+### Changed
+
+- On the Mac, the outline on the right reaches the top of the window, as the sidebar on the left does: the toolbar ends
+  at its edge and its button sits above it. With the outline hidden, the button is at the end of the toolbar, where it
+  was.
+
+### Fixed
+
+- On iPhone and iPad, a folder chosen with Choose a Folder or Open Folder shows its notes again. Since 1.3.0 Notebook
+  gave up the access the Files app's picker gives right after you chose the folder, so it couldn't read it and showed
+  it as Empty, also after Notebook was quit. A folder Notebook can't read now says so, with Choose Again…, which opens
+  the picker at it: tap Open there and its notes show, also for a folder you chose with 1.3.0 or 1.4.0.
+
+## [1.4.0] – not released yet
+
+A question before a note with something in it is deleted; on iPad, Apple Pencil starting a drawing anywhere in a
+note; To-dos for one folder; single files from apps such as Nextcloud on iPhone and iPad; and writing on PDFs that
+stays ink, and sharp, in Preview and Files.
+
+### Added
+
 - Deleting a note with something in it now asks first, on the Mac, iPhone and iPad, from a menu, a swipe, ⌘⌫ or ⌘K, and
   the note stays where it is until you answer. An empty note, or one with only spaces, goes right away as before, and
   so does a handwritten note with nothing on its page. Turn off Ask before deleting notes in Settings to delete every
@@ -58,15 +85,6 @@ versions follow [semantic versioning](https://semver.org).
 
 ### Fixed
 
-- New notes in Notebook's own folder on iPhone and iPad go in Notes, leaving the system's read-only import Inbox
-  and its files intact. An Inbox in iCloud Drive or any other chosen folder keeps its location.
-- Creating a note coordinates its new folder with the storage provider, preserves an existing file if another
-  note takes the same name, and shows the storage error when the note cannot be written.
-- A note returned by the folder picker opens as a file. An unavailable item and an item that is not a folder have
-  separate explanations, without assuming which storage app they came from.
-- Remind Me in the outline opens in a sheet on iPhone and iPad, keeping its controls inside the window in portrait,
-  landscape, and when the outline itself is already a sheet.
-
 - In Dark Mode, the notes in Recent's cards are dark too, as the notes themselves are, instead of bright white pages.
   On iPhone and iPad the cards also follow a switch between light and dark at once, where they kept the look they had.
 - On iPhone, a tap on the To-dos tile opened Favorites; it opens To-dos now.
@@ -100,7 +118,7 @@ versions follow [semantic versioning](https://semver.org).
   and leaves the others in place behind it. Before, the whole row of cards came out with it, though the menu was the
   one card's.
 
-## [1.3.0] – not released yet
+## [1.3.0] – 2026-11-13
 
 Tables you type in as in Notes; AsciiDoc notes; Quick Look and thumbnails that show a note as Notebook does; the
 toolbar, the first screen and the icon laid out as in Apple's own apps; and typing that stays light in long notes.

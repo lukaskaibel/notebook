@@ -158,7 +158,7 @@ enum FolderAccess {
     }
 
     /// The folder picker, open at `folder`, and the folder chosen in it: nil for Cancel.
-    private static func pickFolder(at folder: URL) async -> URL? {
+    static func pickFolder(at folder: URL) async -> URL? {
         defer { picking = nil }
         let picker = UIDocumentPickerViewController(forOpeningContentTypes: [.folder])
         picker.directoryURL = folder

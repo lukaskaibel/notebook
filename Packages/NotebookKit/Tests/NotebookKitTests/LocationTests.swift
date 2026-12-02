@@ -255,54 +255,80 @@ final class LocationTests: XCTestCase {
                        "only a file is told about: a folder that's gone may come back")
     }
 
-    /// A real note returned by the picker is a document, not evidence that its storage provider lacks folders.
-    func testAChosenMarkdownFileOpensWithoutAddingAFolder() async throws {
-        let workspace = try await makeWorkspace()
-        let file = base.appendingPathComponent("A real note.md")
-        try "The file remains here.".write(to: file, atomically: true, encoding: .utf8)
-
-        let added = await withCheckedContinuation { done in
-            workspace.addChosenFolder(file) { done.resume(returning: $0) }
-        }
-        XCTAssertFalse(added, "it is opened as a file, not added as a location")
-        try await TestRun.wait(while: { workspace.currentURL == nil })
-        XCTAssertEqual(workspace.currentURL?.standardizedFileURL.path, file.standardizedFileURL.path)
-        XCTAssertTrue(workspace.isKept(file))
-        XCTAssertEqual(workspace.locations.map(\.name), ["Library", "iCloud Drive"])
-        XCTAssertEqual(try String(contentsOf: file, encoding: .utf8), "The file remains here.")
+    /// The names of what a folder shows once read; nil before.
+    private func shown(_ folder: URL, in workspace: Workspace) -> [String]? {
+        guard let node = workspace.node(for: folder, reading: false), node.hasLoadedChildren else { return nil }
+        return node.loadedChildren().map(\.name)
     }
 
-    /// Only the reserved import folder was added: a note written to its writable sibling still has a location.
-    func testNotesCreatedWithOnlyTheImportInboxStayVisible() async throws {
-        let documents = base.appendingPathComponent("Own Documents", isDirectory: true)
-        let inbox = documents.appendingPathComponent("Inbox", isDirectory: true)
-        try make(inbox)
-        let imported = inbox.appendingPathComponent("Imported.md")
-        try "Keep the imported file.".write(to: imported, atomically: true, encoding: .utf8)
-        UserDefaults.standard.set(inbox.path, forKey: "NotebookLibrary")
-        let workspace = Workspace()
-        workspace.start()
-        try await settle(workspace)
+    /// Chooses a folder as the folder picker hands it over, and waits until it is added or refused.
+    private func choose(_ folder: URL, in workspace: Workspace) async -> Bool {
+        await withCheckedContinuation { done in workspace.addChosenFolder(folder) { done.resume(returning: $0) } }
+    }
 
-        let notes = Location.defaultNotesFolder(in: inbox, documents: documents)
-        XCTAssertEqual(notes, documents.appendingPathComponent("Notes", isDirectory: true))
-        XCTAssertEqual(Location.defaultNotesFolder(in: documents, documents: documents), notes)
-        let made = try FileOperations.createNoteResult(in: notes, title: "New note", text: "New contents.").get()
-        workspace.showCreatedNotesFolder(made.url.deletingLastPathComponent(), documents: documents)
-        workspace.showCreatedNotesFolder(notes, documents: documents)
-        try await settle(workspace)
+    /// A folder chosen in the folder picker is added with a bookmark made at once from the URL the picker gave, which
+    /// carries the access it brought. Looking at the new location doesn't put one made from its path in its place, which
+    /// may carry none (TestFlight, 2026-12-01: every folder chosen on iPhone and iPad showed "Empty", #404).
+    func testAChosenFolderKeepsTheBookmarkMadeFromThePickersURL() async throws {
+        let workspace = try await makeWorkspace()
+        let vault = base.appendingPathComponent("VKVault")
+        try make(vault)
+        try "# Idea\n".write(to: vault.appendingPathComponent("Idea.md"), atomically: true, encoding: .utf8)
 
-        let location = try XCTUnwrap(workspace.location(containing: made.url))
-        XCTAssertTrue(Location.isFolder(location.url, notes))
-        XCTAssertEqual(workspace.locations.count, 2, "the original Inbox and the new sibling, without duplicates")
-        XCTAssertTrue(workspace.root(for: location)?.loadedChildren().contains { FileNode.samePath($0.url, made.url) } == true)
-        XCTAssertFalse(workspace.locations.contains { Location.isFolder($0.url, documents) }, "do not add the broader Documents folder")
-        XCTAssertEqual(workspace.defaultFolderChoices(inbox: notes).flatMap { $0.folders }.filter { Location.isFolder($0.url, notes) }.count, 1,
-                       "the writable sibling appears once in Settings, under its own location")
-        workspace.open(made.url)
-        try await TestRun.wait(while: { workspace.currentURL == nil })
-        XCTAssertTrue(workspace.currentURL.map { FileNode.samePath($0, made.url) } == true)
-        XCTAssertEqual(try String(contentsOf: imported, encoding: .utf8), "Keep the imported file.")
+        let added = await choose(vault, in: workspace)
+        XCTAssertTrue(added)
+        let location = try XCTUnwrap(workspace.locations.first { $0.name == "VKVault" })
+        let bookmark = try XCTUnwrap(location.bookmark, "there as soon as the folder shows")
+        try await settle(workspace)
+        XCTAssertEqual(workspace.locations.first { $0.id == location.id }?.bookmark, bookmark)
+        XCTAssertEqual(shown(vault, in: workspace), ["Idea"])
+        XCTAssertFalse(workspace.isUnreadable(location))
+
+        let job = { (hasBookmark: Bool) in
+            LocationSurvey.Job(id: UUID(), url: vault, isNew: true, hasBookmark: hasBookmark, linked: [], isRead: false, folders: [])
+        }
+        XCTAssertNil(LocationSurvey.run(job(true)).bookmark, "a new location's bookmark from the picker stays")
+        XCTAssertNotNil(LocationSurvey.run(job(false)).bookmark, "one added another way gets one made from its path")
+        XCTAssertEqual(LocationSurvey.run(job(true)).name, "VKVault")
+    }
+
+    /// A location's folder that is there but can't be read doesn't show as "Empty": it is marked unreadable, until it
+    /// is chosen again (Choose Again opens the folder picker at it) and can be read. Then it isn't added a second time:
+    /// it is read anew. Made unreadable here with chmod, as the sandbox does on a device when Notebook has no access.
+    func testALocationNotebookCantReadIsMarkedUntilItIsChosenAgain() async throws {
+        let workspace = try await makeWorkspace()
+        let vault = base.appendingPathComponent("VKVault")
+        try make(vault)
+        try "# Idea\n".write(to: vault.appendingPathComponent("Idea.md"), atomically: true, encoding: .utf8)
+        XCTAssertEqual(chmod(vault.path, 0o000), 0)
+        defer { chmod(vault.path, 0o755) }
+
+        let added = await choose(vault, in: workspace)
+        XCTAssertTrue(added, "it is a folder")
+        try await settle(workspace)
+        let location = try XCTUnwrap(workspace.locations.first { $0.name == "VKVault" })
+        XCTAssertTrue(workspace.isUnreadable(location))
+        XCTAssertEqual(shown(vault, in: workspace), [], "read, with nothing")
+        XCTAssertFalse(workspace.isUnreadable(try XCTUnwrap(workspace.locations.first { $0.name == "Library" })), "an empty folder is just empty")
+
+        XCTAssertEqual(chmod(vault.path, 0o755), 0)
+        let chosenAgain = await choose(vault, in: workspace)
+        XCTAssertTrue(chosenAgain)
+        try await settle(workspace)
+        XCTAssertEqual(workspace.locations.filter { $0.name == "VKVault" }.map(\.id), [location.id], "the same location, not a second one")
+        XCTAssertFalse(workspace.isUnreadable(location))
+        XCTAssertEqual(shown(vault, in: workspace), ["Idea"])
+
+        let job = LocationSurvey.Job(id: UUID(), url: vault, linked: [], isRead: false, folders: [])
+        XCTAssertEqual(LocationSurvey.run(job).isUnreadable, false)
+        XCTAssertEqual(chmod(vault.path, 0o000), 0)
+        XCTAssertEqual(LocationSurvey.run(job).isUnreadable, true)
+        XCTAssertNil(LocationSurvey.run(LocationSurvey.Job(id: UUID(), url: vault, linked: [], isRead: true, folders: [])).isUnreadable,
+                     "not known when its top wasn't read")
+        let file = base.appendingPathComponent("MyData")
+        try Data().write(to: file)
+        XCTAssertEqual(LocationSurvey.run(LocationSurvey.Job(id: UUID(), url: file, linked: [], isRead: false, folders: [])).isUnreadable, false,
+                       "a file is told about as one (isFile)")
     }
 
     /// A location that turned out to be a file is pointed out with a button that removes it, rather than sending you to

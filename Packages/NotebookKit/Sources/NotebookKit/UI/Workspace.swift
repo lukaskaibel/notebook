@@ -13,6 +13,9 @@ public final class Workspace: NSObject {
 
     public private(set) var locations: [Location] = []
     private(set) var roots: [UUID: FileNode] = [:]
+    /// Locations whose folder is there but can't be read: Notebook has no access to it. They say so, with a way to
+    /// choose the folder again, rather than "Empty" (`LocationSurvey.isUnreadable`).
+    private(set) var unreadableLocations: Set<UUID> = []
     /// The file shown on the right.
     public private(set) var currentURL: URL?
     /// The To-dos list is shown on the right, in place of a file.
@@ -136,6 +139,34 @@ public final class Workspace: NSObject {
         set { if !showsTodos, !showsFavorites { isOutlineVisible = newValue } }
     }
     #if os(macOS)
+    /// The month beside To-dos on the Mac (`CalendarPanel`), shown and hidden on its own: closed at first, so To-dos
+    /// looks as it always has until the month is asked for, and then kept open or closed as it was left.
+    var isTodosCalendarVisible = UserDefaults.standard.bool(forKey: "showsTodosCalendar") {
+        didSet { UserDefaults.standard.set(isTodosCalendarVisible, forKey: "showsTodosCalendar") }
+    }
+    /// The Mac's inspector as the window shows it: the note's outline, or on To-dos the month. Favorites has neither.
+    var showsInspector: Bool {
+        get { showsTodos ? isTodosCalendarVisible : showsOutline }
+        set { if showsTodos { isTodosCalendarVisible = newValue } else { showsOutline = newValue } }
+    }
+    /// What ⌃⌘I, the View menu, ⌘K and the inspector's button do: the month on To-dos, the outline anywhere else.
+    func toggleInspector() {
+        withAnimation(Theme.spring) {
+            if showsTodos { isTodosCalendarVisible.toggle() } else { isOutlineVisible.toggle() }
+        }
+    }
+    /// The inspector's name in the View menu, ⌘K and its button: Show or Hide, Outline or Calendar.
+    var inspectorTitle: String {
+        if showsTodos { return isTodosCalendarVisible ? "Hide Calendar" : "Show Calendar" }
+        return isOutlineVisible ? "Hide Outline" : "Show Outline"
+    }
+    var inspectorSymbol: String { showsTodos ? "calendar" : "sidebar.right" }
+    /// The button's tooltip, in the sentence case of the other tooltips: "Show calendar (⌃⌘I)".
+    var inspectorHelp: String {
+        let showing = showsTodos ? isTodosCalendarVisible : isOutlineVisible
+        return "\(showing ? "Hide" : "Show") \(showsTodos ? "calendar" : "outline") (⌃⌘I)"
+    }
+
     private static let showsOutlineAtFirst = true
     #else
     private static let showsOutlineAtFirst = false
@@ -505,7 +536,7 @@ public final class Workspace: NSObject {
         }
         let jobs = locations.map { location in
             LocationSurvey.Job(id: location.id, url: location.url, bookmark: resolving ? location.bookmark : nil, isNew: location.id == new,
-                               linked: location.linked, isRead: roots[location.id]?.hasLoadedChildren ?? false, folders: folders)
+                               hasBookmark: location.bookmark != nil, linked: location.linked, isRead: roots[location.id]?.hasLoadedChildren ?? false, folders: folders)
         }
         #if DEBUG
         let delay = resolving ? Self.bookmarkLookupDelay : 0
@@ -553,6 +584,9 @@ public final class Workspace: NSObject {
             }
             locations[index].linked = survey.linked
             quickLookFolders[survey.id] = survey.quickLook
+            if let unreadable = survey.isUnreadable, unreadable != unreadableLocations.contains(survey.id) {
+                if unreadable { unreadableLocations.insert(survey.id) } else { unreadableLocations.remove(survey.id) }
+            }
             if survey.isFile, reportedFiles.insert(survey.id).inserted { reportInFront(unreadable(locations[index])) }
             guard let root = roots[survey.id] else { continue }
             root.linked = survey.linked
@@ -607,12 +641,12 @@ public final class Workspace: NSObject {
     var hasReadLocations: Bool { surveysDone > 0 && !isSurveying }
 
     /// Adds a folder to the sidebar at once, by its name; its files show a moment later, read off the main thread
-    /// like everything inside it, so even all of iCloud Drive never makes you wait.
-    public func addLocation(_ url: URL) {
-        // Keep the picker URL's security scope before standardizing its path.
-        let location = LocationStore.make(for: url, besides: locations)
+    /// like everything inside it, so even all of iCloud Drive never makes you wait. `bookmark` is one made from the URL
+    /// the folder picker gave (`addChosenFolder`).
+    public func addLocation(_ url: URL, bookmark: Data? = nil) {
         let url = url.standardizedFileURL
         guard !locations.contains(where: { $0.path == url.path }) else { return }
+        let location = LocationStore.make(for: url, bookmark: bookmark, besides: locations)
         locations.append(location)
         nameLocations()
         if !temporaryLocations { LocationStore.save(locations) }
@@ -623,36 +657,86 @@ public final class Workspace: NSObject {
         #endif
     }
 
-    /// A folder chosen in the Files app, checked off the main thread. Some pickers also hand back individual
-    /// documents: a supported file opens on its own; an unavailable item or folder placeholder gets its own reason.
-    /// The callback says whether a folder was added, for tests.
+    /// A folder chosen in the Files app's folder picker, added once it is known to be a folder on disk. One from an app
+    /// that gives other apps no folders (`Location.found`) would show as a folder that stays empty: it isn't added, and
+    /// an alert says why. Looked at off the main thread, as a file provider can take a moment; `done` says whether it
+    /// was added, for tests.
+    ///
+    /// The access the picker gives comes with the URL it hands over, and only that URL can start it: it starts here and
+    /// stays on, and the bookmark for the next runs is made from that URL while it is on. A URL made from it later
+    /// (`standardizedFileURL`, the location's path) gets no access once this one has stopped, and every folder chosen
+    /// on iPhone and iPad showed empty (#404). A folder in the sidebar already gets the new access and bookmark: this
+    /// is also how one Notebook can't read is chosen again (`chooseAgain`).
     func addChosenFolder(_ url: URL, then done: ((Bool) -> Void)? = nil) {
         Task {
-            let found = await Task.detached(priority: .userInitiated) {
-                let accessing = url.startAccessingSecurityScopedResource()
-                defer { if accessing { url.stopAccessingSecurityScopedResource() } }
+            let (found, bookmark) = await Task.detached(priority: .userInitiated) { () -> (Location.Found, Data?) in
+                let accessing = LocationStore.keepAccess(through: url)
                 let found = Location.found(at: url)
-                if found == .folder || (found == .file && FileKind(url: url, isDirectory: false) != .other) {
-                    // Accepted URLs keep their original grant through the later bookmark. Rejected items
-                    // release the temporary validation access instead of keeping a scope for the whole session.
-                    LocationStore.startAccessing(url)
+                guard found == .folder else {
+                    if accessing { url.stopAccessingSecurityScopedResource() }
+                    return (found, nil)
                 }
-                return found
+                return (found, LocationStore.bookmark(for: url).bookmark)
             }.value
-            switch found {
-            case .folder:
-                addLocation(url)
-            case .file where FileKind(url: url, isDirectory: false) != .other:
-                openChosen([url])
-            case .file:
-                reportInFront("Notebook can’t open “\(url.lastPathComponent)”.",
-                              Self.noFolderReason + Self.singleFilesHint)
-            case .nothing:
-                reportInFront("Notebook can’t open “\(url.lastPathComponent)”.",
-                              "The item is unavailable. Check that it still exists and that its app is signed in, then choose it again in Files.")
+            if found == .nothing {
+                reportUnavailable(url.lastPathComponent)
+            } else if found != .folder {
+                reportNoFolder(url.lastPathComponent)
+            } else if let shown = locations.first(where: { $0.path == url.standardizedFileURL.path }) {
+                renewAccess(to: shown.id, bookmark: bookmark)
+            } else {
+                addLocation(url, bookmark: bookmark)
             }
             done?(found == .folder)
         }
+    }
+
+    /// A location's folder chosen again: its new bookmark replaces the old one, which may carry no access, and its files
+    /// are read again with the access it has now.
+    private func renewAccess(to id: UUID, bookmark: Data?) {
+        guard let index = locations.firstIndex(where: { $0.id == id }) else { return }
+        if let bookmark {
+            locations[index].bookmark = bookmark
+            if !temporaryLocations { LocationStore.save(locations) }
+        }
+        unreadableLocations.remove(id)
+        // Read anew, the folders in it too: what was read without access holds nothing.
+        roots[id] = nil
+        locationsChanged()
+    }
+
+    /// Whether a location's folder is there but can't be read, for lists that say so instead of "Empty".
+    func isUnreadable(_ location: Location) -> Bool {
+        unreadableLocations.contains(location.id)
+    }
+
+    #if os(iOS)
+    /// Opens the folder picker at a location Notebook can't read, to give it access again: choosing the folder there
+    /// (Open) renews its bookmark (`addChosenFolder`). Choosing another folder adds that one.
+    func chooseAgain(_ location: Location) {
+        Task {
+            guard let chosen = await FolderAccess.pickFolder(at: location.url) else { return }
+            addChosenFolder(chosen)
+        }
+    }
+    #endif
+
+    /// Says why a folder from another app can't be shown: that app gave Notebook no folder for it.
+    private func reportNoFolder(_ name: String) {
+        #if os(macOS)
+        let device = "on this Mac"
+        #else
+        let device = Location.onDeviceName
+        #endif
+        reportInFront("Notebook can’t open “\(name)”.", Self.noFolderReason + " Choose a folder in iCloud Drive or \(device) instead."
+                      + Self.singleFilesHint)
+    }
+
+    /// Says that what was chosen isn't there to open: deleted or moved meanwhile, or in an app that wants you to sign
+    /// in first. Not the reason above, which would send you to another app for nothing.
+    private func reportUnavailable(_ name: String) {
+        reportInFront("Notebook can’t open “\(name)”.", "It isn’t there any more, or the app it is in needs you to sign in first. "
+                      + "Check it in the Files app, then choose it again.")
     }
 
     /// The same for a location in the sidebar from before Notebook looked, with a button that takes it out of the
@@ -662,7 +746,8 @@ public final class Workspace: NSObject {
                 + Self.singleFilesHint, removableLocation: location.id)
     }
 
-    private static let noFolderReason = "The selected item is a file, so Notebook can’t show it as a folder."
+    private static let noFolderReason = "The app it comes from gives other apps only single files, not folders, so Notebook can’t "
+        + "see what’s in it. Nextcloud is one of these apps."
 
     /// What such an app does give: its files, which Open File keeps on their own (`Workspace+KeptFiles`).
     #if os(iOS)
@@ -687,7 +772,7 @@ public final class Workspace: NSObject {
     @discardableResult
     func addLocations(_ urls: [URL]) -> Bool {
         guard let fresh = newLocations(in: urls) else { return false }
-        fresh.forEach(addLocation)
+        fresh.forEach { addLocation($0) }
         return true
     }
 
@@ -707,6 +792,7 @@ public final class Workspace: NSObject {
 
     public func removeLocation(_ id: UUID) {
         locations.removeAll { $0.id == id }
+        unreadableLocations.remove(id)
         nameLocations()
         if !temporaryLocations { LocationStore.save(locations) }
         // Quick Look no longer reads next to its notes.
