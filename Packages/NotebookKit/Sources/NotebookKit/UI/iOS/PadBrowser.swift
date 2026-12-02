@@ -248,6 +248,10 @@ struct PadSidebar: View {
                     ForEach(workspace.locations) { location in
                         Section(isExpanded: sectionBinding(location.id.uuidString)) {
                             FolderTree(workspace: workspace, folder: location.url, expanded: $expanded, newFolderIn: $newFolderIn)
+                            if workspace.isUnreadable(location), workspace.visibleChildren(of: location.url).isEmpty {
+                                UnreadableLocationRows(workspace: workspace, location: location)
+                                    .selectionDisabled()
+                            }
                         } header: {
                             LocationHeader(workspace: workspace, location: location) { newFolderIn = $0 }
                                 .fileDragAndDrop(location.url, isFolder: true, workspace: workspace, canDrag: false)

@@ -812,7 +812,8 @@ folder, which the Files app shows under On My iPhone › Notebook and Notebook c
 with **Open Folder** in the ⋯ menu or in Settings. Folders of other apps in the picker work when the app gives other
 apps its folders; some, such as Nextcloud, give only single files, and Notebook says so instead of adding a folder
 that would stay empty. A folder like this added with an earlier version is pointed out, with a button that takes it out
-of the sidebar. The notes of such an app open one by one with **Open File** in the ⋯ menu, or **Open a File** on the
+of the sidebar. A folder Notebook can't read says so, with **Choose Again…**, which opens the picker at it: tap Open
+there to let Notebook read it again. The notes of such an app open one by one with **Open File** in the ⋯ menu, or **Open a File** on the
 first screen: they stay under Files below the folders, and Remove from Notebook in a file's menu, or a swipe on the
 iPhone, takes one off the list and leaves the file where it is.
 

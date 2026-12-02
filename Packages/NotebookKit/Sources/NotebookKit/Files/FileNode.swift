@@ -336,6 +336,12 @@ public final class FileNode: NSObject, Observable {
     /// (iCloud Drive may have to ask the server first), so apart from what you just did yourself it runs off the main
     /// thread. `delay` stands in for `-NotebookSlowFolders` in Debug builds.
     nonisolated static func list(_ folder: URL, linked: [LinkedFolder] = [], delay: TimeInterval? = nil) -> [Listing] {
+        read(folder, linked: linked, delay: delay).listing
+    }
+
+    /// The same, and whether the folder could be read at all: one Notebook has no access to lists as empty. A
+    /// location's top is read this way, to say so rather than "Empty" (`LocationSurvey.isUnreadable`).
+    nonisolated static func read(_ folder: URL, linked: [LinkedFolder] = [], delay: TimeInterval? = nil) -> (listing: [Listing], isReadable: Bool) {
         #if DEBUG
         // A slow disk or a slow iCloud, for trying out that nothing waits for it. Reads on the main thread (what you
         // just did yourself) aren't slowed down but logged, to find any that shouldn't be there.
@@ -345,9 +351,9 @@ public final class FileNode: NSObject, Observable {
             if Thread.isMainThread { NSLog("Notebook: read %@ on the main thread", folder.path) } else { Thread.sleep(forTimeInterval: delay) }
         }
         #endif
-        let contents = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: keys, options: [])) ?? []
+        let contents = try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: keys, options: [])
         var items: [(listing: Listing, sortName: String)] = []
-        for item in contents {
+        for item in contents ?? [] {
             guard let listing = listing(of: item, in: folder) else { continue }
             items.append((listing, listing.url.lastPathComponent))
         }
@@ -357,7 +363,7 @@ public final class FileNode: NSObject, Observable {
             items.append((Listing(url: folder.url, kind: .folder, modified: values?.contentModificationDate, created: values?.creationDate, linkedName: folder.name),
                           folder.name))
         }
-        return inOrder(items)
+        return (inOrder(items), contents != nil)
     }
 
     /// One file as reading its folder finds it; nil for one the sidebar doesn't show. Also for a file you just made,
