@@ -159,16 +159,21 @@ private struct CalendarDayCell: View {
 
     var body: some View {
         Button(action: action) {
-            VStack(spacing: 1) {
-                Text(cell.date, format: .dateTime.day())
-                    .font(.system(size: 11, weight: cell.isToday ? .semibold : .regular).monospacedDigit())
-                    .foregroundStyle(color)
-                Circle()
-                    .fill(count > 0 ? Color.accentColor : Color.clear)
-                    .frame(width: 4, height: 4)
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .contentShape(.rect)
+            Text(cell.date, format: .dateTime.day())
+                .font(.system(size: 11, weight: cell.isToday ? .semibold : .regular).monospacedDigit())
+                .foregroundStyle(color)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                // In the middle of the cell, so in the middle of the ring drawn around it; the dot hangs below as an
+                // overlay, so marking a day with something due doesn't push the number up.
+                .overlay(alignment: .bottom) {
+                    if count > 0 {
+                        Circle()
+                            .fill(Color.accentColor)
+                            .frame(width: 4, height: 4)
+                            .padding(.bottom, 4)
+                    }
+                }
+                .contentShape(.rect)
         }
         .buttonStyle(.plain)
         .aspectRatio(1, contentMode: .fit)
