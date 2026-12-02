@@ -5,6 +5,14 @@ versions follow [semantic versioning](https://semver.org).
 
 ## [Unreleased]
 
+### Added
+
+- On the Mac, To-dos can have the month beside it: the calendar button at the end of the toolbar, View › Show Calendar
+  or ⌃⌘I opens it on the right. A dot marks every day with an open to-do or a note reminder, `‹`, `›` and Today move
+  through the months, and a click on a day lists its to-dos and reminders under the month, to tick or open. Drag a
+  to-do from the list onto a day and its date moves in its note, keeping the time it had; ⌘Z puts the old date back.
+  With To-dos limited to a folder, the month shows only that folder's. It starts closed and stays as you leave it.
+
 ### Changed
 
 - On the Mac, the outline on the right reaches the top of the window, as the sidebar on the left does: the toolbar ends

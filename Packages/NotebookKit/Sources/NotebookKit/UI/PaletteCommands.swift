@@ -194,10 +194,18 @@ extension Workspace {
                                        keys: ["⌃", "⌘", "S"]) { [self] in
                 withAnimation(Theme.spring) { isSidebarVisible.toggle() }
             })
+            #if os(macOS)
+            // On the Mac's To-dos the inspector is the month beside the list.
+            list.append(PaletteCommand(id: "outline", title: inspectorTitle, symbol: inspectorSymbol, section: view,
+                                       keys: ["⌃", "⌘", "I"], keywords: showsTodos ? ["inspector", "month", "dates"] : ["inspector", "headings"]) { [self] in
+                toggleInspector()
+            })
+            #else
             list.append(PaletteCommand(id: "outline", title: isOutlineVisible ? "Hide Outline" : "Show Outline", symbol: "sidebar.right", section: view,
                                        keys: ["⌃", "⌘", "I"], keywords: ["inspector", "headings"]) { [self] in
                 withAnimation(Theme.spring) { isOutlineVisible.toggle() }
             })
+            #endif
         }
         if hasHiddenFolders {
             list.append(PaletteCommand(id: "hidden", title: showsAllHiddenFolders ? "Hide Hidden Folders" : "Show Hidden Folders",

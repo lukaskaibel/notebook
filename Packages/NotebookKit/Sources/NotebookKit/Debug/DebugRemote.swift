@@ -785,6 +785,9 @@ enum DebugRemote {
             } else {
                 workspace?.togglePalette()
             }
+        case "inspector":
+            // inspector [hide]: shows the inspector (the outline, or on To-dos the month), or hides it.
+            workspace?.showsInspector = argument != "hide"
         case "search":
             // search <text>: what ⌘K finds for it, once the search in the background is done.
             if let session = workspace?.paletteSearch {

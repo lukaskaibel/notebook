@@ -42,6 +42,26 @@ struct EmptyState: View {
     }
 }
 
+#if os(macOS)
+/// The Mac inspector: the note's outline, or beside To-dos, which has no note to outline, the month its to-dos fall
+/// on. The iPad's inspector has the outline alone, so it asks for `OutlinePanel` directly.
+struct InspectorPanel: View {
+    let workspace: Workspace
+
+    var body: some View {
+        // One width for both: the column keeps the width it has when To-dos and a note take turns in it.
+        Group {
+            if workspace.showsTodos {
+                CalendarPanel(workspace: workspace)
+            } else {
+                OutlinePanel(workspace: workspace)
+            }
+        }
+        .inspectorColumnWidth(min: 200, ideal: 200, max: 360)
+    }
+}
+#endif
+
 /// The inspector: the note's headings, the one you are reading selected, and how long the note is.
 struct OutlinePanel: View {
     let workspace: Workspace

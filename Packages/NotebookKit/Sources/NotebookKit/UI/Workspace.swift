@@ -139,6 +139,34 @@ public final class Workspace: NSObject {
         set { if !showsTodos, !showsFavorites { isOutlineVisible = newValue } }
     }
     #if os(macOS)
+    /// The month beside To-dos on the Mac (`CalendarPanel`), shown and hidden on its own: closed at first, so To-dos
+    /// looks as it always has until the month is asked for, and then kept open or closed as it was left.
+    var isTodosCalendarVisible = UserDefaults.standard.bool(forKey: "showsTodosCalendar") {
+        didSet { UserDefaults.standard.set(isTodosCalendarVisible, forKey: "showsTodosCalendar") }
+    }
+    /// The Mac's inspector as the window shows it: the note's outline, or on To-dos the month. Favorites has neither.
+    var showsInspector: Bool {
+        get { showsTodos ? isTodosCalendarVisible : showsOutline }
+        set { if showsTodos { isTodosCalendarVisible = newValue } else { showsOutline = newValue } }
+    }
+    /// What ⌃⌘I, the View menu, ⌘K and the inspector's button do: the month on To-dos, the outline anywhere else.
+    func toggleInspector() {
+        withAnimation(Theme.spring) {
+            if showsTodos { isTodosCalendarVisible.toggle() } else { isOutlineVisible.toggle() }
+        }
+    }
+    /// The inspector's name in the View menu, ⌘K and its button: Show or Hide, Outline or Calendar.
+    var inspectorTitle: String {
+        if showsTodos { return isTodosCalendarVisible ? "Hide Calendar" : "Show Calendar" }
+        return isOutlineVisible ? "Hide Outline" : "Show Outline"
+    }
+    var inspectorSymbol: String { showsTodos ? "calendar" : "sidebar.right" }
+    /// The button's tooltip, in the sentence case of the other tooltips: "Show calendar (⌃⌘I)".
+    var inspectorHelp: String {
+        let showing = showsTodos ? isTodosCalendarVisible : isOutlineVisible
+        return "\(showing ? "Hide" : "Show") \(showsTodos ? "calendar" : "outline") (⌃⌘I)"
+    }
+
     private static let showsOutlineAtFirst = true
     #else
     private static let showsOutlineAtFirst = false
