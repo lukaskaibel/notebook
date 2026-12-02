@@ -304,7 +304,7 @@ final class NotebookLayoutManager: NSLayoutManager, @preconcurrency NSLayoutMana
     func rect(forObjectAt index: Int, origin: NSPoint) -> NSRect? {
         guard let container = textContainers.first, index < (textStorage?.length ?? 0) else { return nil }
         let glyph = glyphIndexForCharacter(at: index)
-        guard glyph < numberOfGlyphs, propertyForGlyph(at: glyph) == .controlCharacter, let object = object(at: index), showsAsObject(object, index) else { return nil }
+        guard glyph < numberOfGlyphs, propertyForGlyph(at: glyph).contains(.controlCharacter), let object = object(at: index), showsAsObject(object, index) else { return nil }
         return boundingRect(forGlyphRange: NSRange(location: glyph, length: 1), in: container).offsetBy(dx: origin.x, dy: origin.y)
     }
 
@@ -313,7 +313,7 @@ final class NotebookLayoutManager: NSLayoutManager, @preconcurrency NSLayoutMana
     func blockObjectRect(at index: Int, origin: NSPoint) -> NSRect? {
         guard let object = object(at: index), object.isBlock, index < (textStorage?.length ?? 0) else { return nil }
         let glyph = glyphIndexForCharacter(at: index)
-        guard glyph < numberOfGlyphs, propertyForGlyph(at: glyph) == .controlCharacter else { return nil }
+        guard glyph < numberOfGlyphs, propertyForGlyph(at: glyph).contains(.controlCharacter) else { return nil }
         let line = lineFragmentRect(forGlyphAt: glyph, effectiveRange: nil)
         let style = textStorage?.attribute(.paragraphStyle, at: index, effectiveRange: nil) as? NSParagraphStyle
         let size = blockSize(object, at: index, width: line.width - (style?.firstLineHeadIndent ?? 0))
@@ -447,7 +447,7 @@ final class NotebookLayoutManager: NSLayoutManager, @preconcurrency NSLayoutMana
             for index in range.location..<range.upperBound {
                 guard showsAsObject(object, index) else { continue }
                 let glyph = glyphIndexForCharacter(at: index)
-                guard glyph < numberOfGlyphs, propertyForGlyph(at: glyph) == .controlCharacter else { continue }
+                guard glyph < numberOfGlyphs, propertyForGlyph(at: glyph).contains(.controlCharacter) else { continue }
                 var rect = boundingRect(forGlyphRange: NSRange(location: glyph, length: 1), in: container).offsetBy(dx: origin.x, dy: origin.y)
                 let line = lineFragmentRect(forGlyphAt: glyph, effectiveRange: nil).offsetBy(dx: origin.x, dy: origin.y)
                 if object.isBlock {
@@ -972,13 +972,13 @@ final class NotebookLayoutManager: NSLayoutManager, @preconcurrency NSLayoutMana
             while piece.length > 0 {
                 let character = characterIndexForGlyph(at: piece.upperBound - 1)
                 let unit = text.character(at: character)
-                if unit == 32 || unit == 10 || unit == 9 || propertyForGlyph(at: piece.upperBound - 1) == .controlCharacter && isHidden(character) {
+                if unit == 32 || unit == 10 || unit == 9 || propertyForGlyph(at: piece.upperBound - 1).contains(.controlCharacter) && isHidden(character) {
                     piece.length -= 1
                 } else {
                     break
                 }
             }
-            while piece.length > 0, propertyForGlyph(at: piece.location) == .controlCharacter, isHidden(characterIndexForGlyph(at: piece.location)) {
+            while piece.length > 0, propertyForGlyph(at: piece.location).contains(.controlCharacter), isHidden(characterIndexForGlyph(at: piece.location)) {
                 piece.location += 1
                 piece.length -= 1
             }

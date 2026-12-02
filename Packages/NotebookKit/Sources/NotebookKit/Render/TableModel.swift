@@ -68,7 +68,7 @@ final class TableModel {
             }
             signature += text.substring(with: line.range) + "\n"
         }
-        self.rows = rows
+        self.rows = Self.aligned(rows, columns: alignments)
         self.alignments = alignments
         self.cellRanges = ranges
         self.contents = contents
@@ -148,7 +148,7 @@ final class TableModel {
             rows = [Array(repeating: NSAttributedString(), count: columns)]
             ranges = [Array(repeating: NSRange(location: lines.first?.range.location ?? 0, length: 0), count: columns)]
         }
-        self.rows = rows
+        self.rows = Self.aligned(rows, columns: alignments)
         self.alignments = Array((alignments + Array(repeating: .leading, count: columns)).prefix(columns))
         cellRanges = ranges
         contents = []
@@ -163,6 +163,25 @@ final class TableModel {
         var columnWidths: [CGFloat]
         var rowHeights: [CGFloat]
         var size: CGSize
+    }
+
+    /// TextKit positions each paragraph inside its cell, including right-to-left and mixed-direction text. Drawing and
+    /// caret hit testing share this exact paragraph style and the same full-width text container.
+    private static func aligned(_ rows: [[NSAttributedString]], columns: [TableAlignment]) -> [[NSAttributedString]] {
+        rows.map { row in
+            row.enumerated().map { column, text in
+                let result = NSMutableAttributedString(attributedString: text)
+                let style = NSMutableParagraphStyle()
+                style.baseWritingDirection = .natural
+                switch columns[safe: column] ?? .leading {
+                case .leading: style.alignment = .natural
+                case .center: style.alignment = .center
+                case .trailing: style.alignment = .right
+                }
+                if result.length > 0 { result.addAttribute(.paragraphStyle, value: style, range: NSRange(location: 0, length: result.length)) }
+                return result
+            }
+        }
     }
 
     /// Layouts made, by the width they were made for: layout asks for the page's width and drawing for the table's
@@ -286,14 +305,7 @@ final class TableModel {
             for (index, cell) in row.enumerated() where index < layout.columnWidths.count {
                 let width = layout.columnWidths[index]
                 let textWidth = width - Self.padding.width * 2
-                let size = cell.boundingRect(with: CGSize(width: max(10, textWidth), height: 10_000), options: [.usesLineFragmentOrigin, .usesFontLeading], context: nil).size
-                var originX = x + Self.padding.width
-                switch alignments[index] {
-                case .center: originX = x + (width - min(size.width, textWidth)) / 2
-                case .trailing: originX = x + width - Self.padding.width - min(size.width, textWidth)
-                case .leading: break
-                }
-                cell.draw(with: CGRect(x: originX, y: y + Self.padding.height, width: textWidth, height: height - Self.padding.height * 2),
+                cell.draw(with: CGRect(x: x + Self.padding.width, y: y + Self.padding.height, width: textWidth, height: height - Self.padding.height * 2),
                           options: [.usesLineFragmentOrigin, .usesFontLeading], context: nil)
                 x += width
             }
@@ -371,16 +383,9 @@ final class TableModel {
 
     /// Where a cell's text is drawn: inside its padding, moved over as its column is aligned.
     func textFrame(row: Int, column: Int, in rect: CGRect) -> CGRect? {
-        guard let cell = cellFrame(row: row, column: column, in: rect), let text = rows[safe: row]?[safe: column] else { return nil }
+        guard let cell = cellFrame(row: row, column: column, in: rect) else { return nil }
         let width = max(10, cell.width - Self.padding.width * 2)
-        let size = text.boundingRect(with: CGSize(width: width, height: 10_000), options: [.usesLineFragmentOrigin, .usesFontLeading], context: nil).size
-        var x = cell.minX + Self.padding.width
-        switch alignments[safe: column] ?? .leading {
-        case .center: x = cell.minX + (cell.width - min(size.width, width)) / 2
-        case .trailing: x = cell.maxX - Self.padding.width - min(size.width, width)
-        case .leading: break
-        }
-        return CGRect(x: x, y: cell.minY + Self.padding.height, width: width, height: cell.height - Self.padding.height * 2)
+        return CGRect(x: cell.minX + Self.padding.width, y: cell.minY + Self.padding.height, width: width, height: cell.height - Self.padding.height * 2)
     }
 
     /// The caret at a place in what a cell shows: as tall as its text, from above the letters to below them.
@@ -397,10 +402,9 @@ final class TableModel {
             let glyph = layout.glyphIndexForCharacter(at: character)
             let line = layout.lineFragmentRect(forGlyphAt: glyph, effectiveRange: nil)
             let location = layout.location(forGlyphAt: glyph)
-            var x = line.minX + location.x
-            if place == length {
-                x = layout.boundingRect(forGlyphRange: NSRange(location: glyph, length: 1), in: container).maxX
-            }
+            let box = layout.boundingRect(forGlyphRange: NSRange(location: glyph, length: 1), in: container)
+            let rtl = layout.isRightToLeftGlyph(glyph)
+            let x = place == length ? (rtl ? box.minX : box.maxX) : (rtl ? box.maxX : box.minX)
             let font = (text.attribute(.font, at: character, effectiveRange: nil) as? NSFont) ?? fallback
             return Self.caret(x: frame.minX + x, baseline: frame.minY + line.minY + location.y, font: font)
         }
@@ -417,11 +421,11 @@ final class TableModel {
             let local = CGPoint(x: point.x - frame.minX, y: min(max(point.y - frame.minY, 0), max(0, layout.usedRect(for: container).height - 1)))
             var fraction: CGFloat = 0
             let glyph = layout.glyphIndex(for: local, in: container, fractionOfDistanceThroughGlyph: &fraction)
-            let character = layout.characterIndexForGlyph(at: glyph)
-            let line = layout.lineFragmentUsedRect(forGlyphAt: glyph, effectiveRange: nil)
-            // Past the end of a line, the caret goes after its last letter.
-            if local.x >= line.maxX { return min(text.length, NSMaxRange(layout.characterRange(forGlyphRange: layout.glyphRange(forBoundingRect: line, in: container), actualGlyphRange: nil))) }
-            return min(text.length, character + (fraction > 0.5 ? 1 : 0))
+            let characters = layout.characterRange(forGlyphRange: NSRange(location: glyph, length: 1), actualGlyphRange: nil)
+            let composed = (text.string as NSString).rangeOfComposedCharacterSequences(for: characters)
+            // TextKit measures toward the next logical glyph, including in an RTL run. Reversing its fraction
+            // again would put clicks beyond an RTL word's ends one character inside the word.
+            return min(text.length, fraction > 0.5 ? composed.upperBound : composed.location)
         }
     }
 
@@ -630,6 +634,14 @@ enum CellText {
 }
 
 extension NSLayoutManager {
+    /// TextKit's bidi level belongs to the shaped glyph, so an LTR run inside RTL text still has LTR carets.
+    func isRightToLeftGlyph(_ glyph: Int) -> Bool {
+        var level: UInt8 = 0
+        guard glyph >= 0, glyph < numberOfGlyphs else { return false }
+        getGlyphs(in: NSRange(location: glyph, length: 1), glyphs: nil, properties: nil, characterIndexes: nil, bidiLevels: &level)
+        return level & 1 != 0
+    }
+
     /// Where the baseline of an empty line of this font is, from its top.
     func defaultBaselineOffsetFor(_ font: NSFont) -> CGFloat {
         #if os(macOS)

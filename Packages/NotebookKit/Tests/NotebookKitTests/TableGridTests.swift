@@ -33,6 +33,20 @@ final class TableGridTests: XCTestCase {
         XCTAssertEqual(grid(h)?.cell(at: h.selection.location).map { [$0.row, $0.column] }, [2, 1])
     }
 
+    func testRightToLeftCellEdgesMapToLogicalOffsets() throws {
+        let source = "| Name | English |\n| --- | --- |\n| שלום | world |"
+        let h = EditorHarness(source)
+        let word = h.range(of: "שלום")
+        h.caret(word.location + 1)
+        let drawn = try XCTUnwrap(h.editor.gridDrawing(try XCTUnwrap(grid(h))))
+        let first = try XCTUnwrap(drawn.model.caretRect(row: 1, column: 0, at: 0, in: drawn.rect))
+        let last = try XCTUnwrap(drawn.model.caretRect(row: 1, column: 0, at: word.length, in: drawn.rect))
+        XCTAssertGreaterThan(first.minX, last.minX)
+        XCTAssertEqual(drawn.model.offset(row: 1, column: 0, at: CGPoint(x: first.minX + 1, y: first.midY), in: drawn.rect), 0)
+        XCTAssertEqual(drawn.model.offset(row: 1, column: 0, at: CGPoint(x: last.minX - 1, y: last.midY), in: drawn.rect), word.length)
+        XCTAssertEqual(h.text, source)
+    }
+
     func testTypingGoesIntoTheCellAndAPipeStaysInIt() {
         let h = EditorHarness(Self.table)
         h.caret(h.range(of: "Doing").upperBound)
