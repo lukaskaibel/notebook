@@ -153,13 +153,19 @@ struct ReminderRow: View {
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
+        .accessibilityIdentifier("outline-reminder")
+        #if os(macOS)
         .popover(isPresented: $isPicking, arrowEdge: .leading) {
             ReminderPicker(workspace: workspace, url: url) { isPicking = false }
-                #if os(iOS)
-                .frame(minWidth: 340, idealHeight: 520)
-                .presentationDetents([.medium, .large])
-                #endif
         }
+        #else
+        // A sheet, as Remind Me is everywhere else on iPhone and iPad: a popover as wide as the times need doesn't fit
+        // beside a narrow inspector, and from the outline that is already a sheet on the iPhone it needs one anyway.
+        .sheet(isPresented: $isPicking) {
+            ReminderPicker(workspace: workspace, url: url) { isPicking = false }
+                .presentationDetents([.medium, .large])
+        }
+        #endif
     }
 }
 

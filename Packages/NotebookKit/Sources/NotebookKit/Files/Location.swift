@@ -96,6 +96,15 @@ public struct Location: Identifiable, Codable, Equatable, Sendable {
         HiddenFolders.withoutPrivate(url.standardizedFileURL.path) == HiddenFolders.withoutPrivate(other.standardizedFileURL.path)
     }
 
+    /// Where new notes go when none is chosen, for `inbox` at the top of the first location: Notes in its place when it is
+    /// the Inbox in Notebook's own folder on an iPhone or iPad (`documents`). iOS keeps that one for files other apps
+    /// send Notebook, from Mail or AirDrop, and an app can't write new files in it. An Inbox anywhere else, in iCloud
+    /// Drive or a folder inside Notebook's own, is a folder like any other.
+    static func inbox(_ inbox: URL, documents: URL) -> URL {
+        guard isFolder(inbox, documents.appendingPathComponent("Inbox", isDirectory: true)) else { return inbox }
+        return documents.appendingPathComponent("Notes", isDirectory: true)
+    }
+
     /// What is at a folder's address, looked at without reading the folder. A folder chosen from some apps is a `file`:
     /// Nextcloud on iPhone and iPad keeps each of your files and folders apart from the others and hands other apps a
     /// file for each of its folders, so in the sidebar it would be a folder that stays empty.
