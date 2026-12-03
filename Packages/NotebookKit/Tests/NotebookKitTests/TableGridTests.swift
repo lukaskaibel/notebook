@@ -48,7 +48,7 @@ final class TableGridTests: XCTestCase {
     }
 
     func testCentredAndRightColumnsKeepTheirWidthsAndCarets() throws {
-        let rows = "| Left | Middle | Right |\n| %@ | %@ | %@ |\n| a | b | c |\n| שלום |  |  |"
+        let rows = "| Left column | Middle | Right |\n| %@ | %@ | %@ |\n| a | b | c |\n| שלום |  |  |"
         func drawing(_ source: String) throws -> (model: TableModel, rect: NSRect) {
             let h = EditorHarness(source)
             h.caret(h.range(of: "| a").location + 2)
@@ -75,11 +75,17 @@ final class TableGridTests: XCTestCase {
         XCTAssertEqual(try XCTUnwrap(model.caretRect(row: 1, column: 2, at: 1, in: rect)).minX, right.maxX, accuracy: 1)
         // A click right of "b" puts the caret after it.
         XCTAssertEqual(model.offset(row: 1, column: 1, at: CGPoint(x: after + 10, y: middle.midY), in: rect), 1)
-        // Hebrew in a left-aligned column starts at the right, its first letter's caret right of its last.
+        // A Hebrew word narrower than its column: the caret before its first letter is at its right end, the one
+        // after its last letter at its left end, as wide apart as the word, and clicks there find them.
         let hebrew = try XCTUnwrap(model.textFrame(row: 2, column: 0, in: rect))
-        let first = try XCTUnwrap(model.caretRect(row: 2, column: 0, at: 0, in: rect)).minX
-        XCTAssertEqual(first, hebrew.maxX, accuracy: 3)
-        XCTAssertGreaterThan(first, try XCTUnwrap(model.caretRect(row: 2, column: 0, at: 4, in: rect)).minX)
+        let first = try XCTUnwrap(model.caretRect(row: 2, column: 0, at: 0, in: rect))
+        let last = try XCTUnwrap(model.caretRect(row: 2, column: 0, at: 4, in: rect))
+        let width = NSAttributedString(string: "שלום", attributes: [.font: TableModel.font]).size().width
+        XCTAssertEqual(last.minX, hebrew.minX, accuracy: 1)
+        XCTAssertEqual(first.minX - last.minX, width, accuracy: 1)
+        XCTAssertLessThan(first.minX, hebrew.maxX - 10)
+        XCTAssertEqual(model.offset(row: 2, column: 0, at: CGPoint(x: first.minX + 2, y: first.midY), in: rect), 0)
+        XCTAssertEqual(model.offset(row: 2, column: 0, at: CGPoint(x: last.minX - 2, y: last.midY), in: rect), 4)
     }
 
     func testTypingGoesIntoTheCellAndAPipeStaysInIt() {

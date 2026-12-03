@@ -409,9 +409,11 @@ final class TableModel {
             let glyph = layout.glyphIndexForCharacter(at: character)
             let line = layout.lineFragmentRect(forGlyphAt: glyph, effectiveRange: nil)
             let location = layout.location(forGlyphAt: glyph)
-            let box = layout.boundingRect(forGlyphRange: NSRange(location: glyph, length: 1), in: container)
-            let rtl = layout.isRightToLeftGlyph(glyph)
-            let x = place == length ? (rtl ? box.minX : box.maxX) : (rtl ? box.maxX : box.minX)
+            // TextKit's own caret places, which know the direction of every run: before the first letter of a
+            // Hebrew word is at its right end.
+            let points = layout.insertionPoints(forCharacterAt: character)
+            let point = points.first { $0.index == place } ?? points.last { $0.index < place }
+            let x = line.minX + (point?.x ?? location.x)
             let font = (text.attribute(.font, at: character, effectiveRange: nil) as? NSFont) ?? fallback
             return Self.caret(x: frame.minX + x, baseline: frame.minY + line.minY + location.y, font: font)
         }
@@ -426,13 +428,13 @@ final class TableModel {
         guard let frame = textFrame(row: row, column: column, in: rect), let text = rows[safe: row]?[safe: column], text.length > 0 else { return 0 }
         return CellText.measure(text, width: frame.width) { layout, container in
             let local = CGPoint(x: point.x - frame.minX, y: min(max(point.y - frame.minY, 0), max(0, layout.usedRect(for: container).height - 1)))
-            var fraction: CGFloat = 0
-            let glyph = layout.glyphIndex(for: local, in: container, fractionOfDistanceThroughGlyph: &fraction)
-            let characters = layout.characterRange(forGlyphRange: NSRange(location: glyph, length: 1), actualGlyphRange: nil)
-            let composed = (text.string as NSString).rangeOfComposedCharacterSequences(for: characters)
-            // TextKit measures toward the next logical glyph, including in an RTL run. Reversing its fraction
-            // again would put clicks beyond an RTL word's ends one character inside the word.
-            return min(text.length, fraction > 0.5 ? composed.upperBound : composed.location)
+            // The caret place on the clicked line nearest the click, in Hebrew as in English, never inside a letter
+            // with vowel points or an emoji.
+            let glyph = layout.glyphIndex(for: local, in: container)
+            let line = layout.lineFragmentRect(forGlyphAt: glyph, effectiveRange: nil)
+            let points = layout.insertionPoints(forCharacterAt: layout.characterIndexForGlyph(at: glyph))
+            let nearest = points.min { abs(line.minX + $0.x - local.x) < abs(line.minX + $1.x - local.x) }
+            return min(text.length, nearest?.index ?? 0)
         }
     }
 
@@ -641,12 +643,15 @@ enum CellText {
 }
 
 extension NSLayoutManager {
-    /// TextKit's bidi level belongs to the shaped glyph, so an LTR run inside RTL text still has LTR carets.
-    func isRightToLeftGlyph(_ glyph: Int) -> Bool {
-        var level: UInt8 = 0
-        guard glyph >= 0, glyph < numberOfGlyphs else { return false }
-        getGlyphs(in: NSRange(location: glyph, length: 1), glyphs: nil, properties: nil, characterIndexes: nil, bidiLevels: &level)
-        return level & 1 != 0
+    /// Where the caret can go on the line fragment with this character, as TextKit places it: in the order of the
+    /// text, each with its distance from the fragment's left edge, between whole characters only.
+    func insertionPoints(forCharacterAt index: Int) -> [(index: Int, x: CGFloat)] {
+        let count = getLineFragmentInsertionPoints(forCharacterAt: index, alternatePositions: false, inDisplayOrder: false, positions: nil, characterIndexes: nil)
+        guard count > 0 else { return [] }
+        var positions = [CGFloat](repeating: 0, count: count)
+        var indexes = [Int](repeating: 0, count: count)
+        _ = getLineFragmentInsertionPoints(forCharacterAt: index, alternatePositions: false, inDisplayOrder: false, positions: &positions, characterIndexes: &indexes)
+        return zip(indexes, positions).map { (index: $0, x: $1) }
     }
 
     /// Where the baseline of an empty line of this font is, from its top.
