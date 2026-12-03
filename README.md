@@ -1022,6 +1022,8 @@ Planned, and not built yet:
   background. Reminders of notes don't repeat, and a Mac doesn't remind you at places.
 - **The month beside To-dos** is on the Mac only, and has only the dates your notes carry: the events of the Calendar
   app aren't in it, and a day is a list rather than a timeline, so nothing sits at an hour of the day.
+- **Right-to-left notes:** Hebrew and Arabic paragraphs still run from the left, with their list marks and checkboxes
+  there too. The outline already lines them up on the right, and in tables the caret sits on their letters (#410).
 - Footnotes are styled but don't jump to their text.
 - **AsciiDoc:** PlantUML and other diagrams show as their source (only Mermaid is drawn, as in Markdown), `{name}`
   attribute references show as written, conditionals (`ifdef::`) aren't evaluated, and an included file shows as a
