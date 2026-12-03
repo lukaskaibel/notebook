@@ -47,8 +47,8 @@
 > **Version 1.4.0** covers writing, organising and finding notes day to day, on the Mac, iPhone and iPad, with
 > handwritten notes, tables you type in as in Notes and AsciiDoc notes, and adds a question before a note is deleted,
 > Apple Pencil drawing anywhere in a note on iPad, To-dos for one folder and single files from apps such as Nextcloud.
-> Notebook is [in the App Store](https://apps.apple.com/app/id6823609514) for the Mac, iPhone and iPad, free; the App
-> Store has 1.3.0 until Apple has reviewed 1.4.0. You can also build it from source (five minutes, see below).
+> Notebook is [in the App Store](https://apps.apple.com/app/id6823609514) for the Mac, iPhone and iPad, free. You can
+> also build it from source (five minutes, see below).
 
 ## Why
 
