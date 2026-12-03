@@ -159,16 +159,22 @@ private struct CalendarDayCell: View {
 
     var body: some View {
         Button(action: action) {
-            VStack(spacing: 1) {
-                Text(cell.date, format: .dateTime.day())
-                    .font(.system(size: 11, weight: cell.isToday ? .semibold : .regular).monospacedDigit())
-                    .foregroundStyle(color)
-                Circle()
-                    .fill(count > 0 ? Color.accentColor : Color.clear)
-                    .frame(width: 4, height: 4)
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .contentShape(.rect)
+            Text(cell.date, format: .dateTime.day())
+                .font(.system(size: 11, weight: cell.isToday ? .semibold : .regular).monospacedDigit())
+                .foregroundStyle(color)
+                // The dot hangs from the number, 1.5 pt under its baseline, so it keeps the same distance to the
+                // digits however wide the inspector is. An overlay, so it doesn't push the number up: the number
+                // stays in the middle of the cell, and so of the ring drawn around it.
+                .overlay(alignment: Alignment(horizontal: .center, vertical: .lastTextBaseline)) {
+                    if count > 0 {
+                        Circle()
+                            .fill(Color.accentColor)
+                            .frame(width: 4, height: 4)
+                            .alignmentGuide(.lastTextBaseline) { $0[.top] - 1.5 }
+                    }
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .contentShape(.rect)
         }
         .buttonStyle(.plain)
         .aspectRatio(1, contentMode: .fit)

@@ -394,7 +394,7 @@ carry, not the events of the Calendar app.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="Design/screenshots/calendar-dark.webp">
-  <img alt="To-dos in the window with the month beside it on the right: December with ‹, › and Today above the weekday initials, today the 2nd ringed and a dot under the days with an open to-do, the 1st, 2nd, 3rd, 5th and 26th; under the month today's three to-dos, Water the plants, Pick up the dry cleaning at 2:00 PM and Send the map to Mia at 3:00 PM, each with a circle to tick it and the note it is in" src="Design/screenshots/calendar-light.webp">
+  <img alt="To-dos in the window with the month beside it on the right: December with ‹, › and Today above the weekday initials, today the 3rd ringed and a dot under the days with an open to-do, the 2nd, 3rd, 4th, 6th and 27th; under the month today's three to-dos, Water the plants, Pick up the dry cleaning at a time later in the day and Send the map to Mia later still, each with a circle to tick it and the note it is in" src="Design/screenshots/calendar-light.webp">
 </picture>
 
 ### Remind me of a note
