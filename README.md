@@ -47,8 +47,8 @@
 > **Version 1.4.0** covers writing, organising and finding notes day to day, on the Mac, iPhone and iPad, with
 > handwritten notes, tables you type in as in Notes and AsciiDoc notes, and adds a question before a note is deleted,
 > Apple Pencil drawing anywhere in a note on iPad, To-dos for one folder and single files from apps such as Nextcloud.
-> Notebook is [in the App Store](https://apps.apple.com/app/id6823609514) for the Mac, iPhone and iPad, free; the App
-> Store has 1.3.0 until Apple has reviewed 1.4.0. You can also build it from source (five minutes, see below).
+> Notebook is [in the App Store](https://apps.apple.com/app/id6823609514) for the Mac, iPhone and iPad, free. You can
+> also build it from source (five minutes, see below).
 
 ## Why
 
@@ -394,7 +394,7 @@ carry, not the events of the Calendar app.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="Design/screenshots/calendar-dark.webp">
-  <img alt="To-dos in the window with the month beside it on the right: December with ‹, › and Today above the weekday initials, today the 2nd ringed and a dot under the days with an open to-do, the 1st, 2nd, 3rd, 5th and 26th; under the month today's three to-dos, Water the plants, Pick up the dry cleaning at 2:00 PM and Send the map to Mia at 3:00 PM, each with a circle to tick it and the note it is in" src="Design/screenshots/calendar-light.webp">
+  <img alt="To-dos in the window with the month beside it on the right: December with ‹, › and Today above the weekday initials, today the 3rd ringed and a dot under the days with an open to-do, the 2nd, 3rd, 4th, 6th and 27th; under the month today's three to-dos, Water the plants, Pick up the dry cleaning at a time later in the day and Send the map to Mia later still, each with a circle to tick it and the note it is in" src="Design/screenshots/calendar-light.webp">
 </picture>
 
 ### Remind me of a note
@@ -1022,6 +1022,8 @@ Planned, and not built yet:
   background. Reminders of notes don't repeat, and a Mac doesn't remind you at places.
 - **The month beside To-dos** is on the Mac only, and has only the dates your notes carry: the events of the Calendar
   app aren't in it, and a day is a list rather than a timeline, so nothing sits at an hour of the day.
+- **Right-to-left notes:** Hebrew and Arabic paragraphs still run from the left, with their list marks and checkboxes
+  there too. The outline already lines them up on the right, and in tables the caret sits on their letters (#410).
 - Footnotes are styled but don't jump to their text.
 - **AsciiDoc:** PlantUML and other diagrams show as their source (only Mermaid is drawn, as in Markdown), `{name}`
   attribute references show as written, conditionals (`ifdef::`) aren't evaluated, and an included file shows as a
