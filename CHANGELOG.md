@@ -36,7 +36,7 @@ versions follow [semantic versioning](https://semver.org).
 - On iPhone and iPad, a folder chosen in the picker that isn't there any more, or is in an app that wants you to sign in
   first, says so, rather than that its app gives other apps only single files.
 
-## [1.4.0] – not released yet
+## [1.4.0] – 2026-11-29
 
 A question before a note with something in it is deleted; on iPad, Apple Pencil starting a drawing anywhere in a
 note; To-dos for one folder; single files from apps such as Nextcloud on iPhone and iPad; and writing on PDFs that
