@@ -23,8 +23,8 @@ final class ReminderPresentationUITests: XCTestCase {
         try inspector()
     }
 
-    func testReminderCanOpenFromAnOutlineSheet() {
-        launch()
+    func testReminderCanOpenFromAnOutlineSheet() throws {
+        try launch()
         remote("showoutline")
         let reminder = app.buttons["outline-reminder"]
         XCTAssertTrue(reminder.waitForExistence(timeout: 10), app.debugDescription)
@@ -63,7 +63,7 @@ final class ReminderPresentationUITests: XCTestCase {
 
     private func inspector() throws {
         XCUIDevice.shared.orientation = .landscapeLeft
-        launch()
+        try launch()
         remote("outline")
         let reminder = app.buttons["outline-reminder"]
         XCTAssertTrue(reminder.waitForExistence(timeout: 10), app.debugDescription)
@@ -97,16 +97,45 @@ final class ReminderPresentationUITests: XCTestCase {
         XCTAssertTrue(bounds.contains(timeField.frame), "Time field extends outside the window: \(timeField.frame), \(bounds)")
     }
 
-    private func launch() {
-        FileManager.default.createFile(atPath: commands.path, contents: nil)
+    private func launch() throws {
+        try Data().write(to: commands)
         app = XCUIApplication()
+        app.terminate()
         app.launchArguments = ["-NotebookLibrary", "~/Documents/ReminderPresentation-\(UUID().uuidString)",
                                "-NotebookLibraryName", "Library", "-NotebookDemo", "YES", "-NotebookTips", "hide", "-showsOutline", "NO",
                                "-AppleLanguages", "(en)", "-AppleLocale", "en_US",
                                "-debugCommandFile", commands.path]
         app.launch()
+        waitForReady(timeout: 45)
         remote("open Travel/Kyoto trip.md")
         remote("wait 1")
+    }
+
+    private func waitForReady(timeout: TimeInterval) {
+        let predicate = NSPredicate { [commands] _, _ in
+            let log = (try? String(contentsOf: commands.appendingPathExtension("log"), encoding: .utf8)) ?? ""
+            return log.contains("ready ")
+        }
+        let result = XCTWaiter.wait(
+            for: [XCTNSPredicateExpectation(predicate: predicate, object: nil)], timeout: timeout
+        )
+        if result != .completed {
+            captureDiagnostics("startup-timeout", waitingFor: "ready ")
+        }
+        XCTAssertEqual(result, .completed, "The isolated app did not initialize its debug command channel.")
+    }
+
+    private func captureDiagnostics(_ name: String, waitingFor marker: String) {
+        capture("reminder-" + name)
+        let log = (try? String(contentsOf: commands.appendingPathExtension("log"), encoding: .utf8))
+            ?? "(response log was not created)"
+        let diagnostics = XCTAttachment(string:
+            "Waiting for: " + marker + "\nLaunch arguments: " + app.launchArguments.joined(separator: " ")
+                + "\nResponse log:\n" + log + "\nAccessibility tree:\n" + app.debugDescription
+        )
+        diagnostics.name = "reminder-" + name + "-diagnostics"
+        diagnostics.lifetime = .keepAlways
+        add(diagnostics)
     }
 
     private func capture(_ name: String) {
@@ -134,6 +163,7 @@ final class ReminderPresentationUITests: XCTestCase {
             }
             RunLoop.current.run(until: Date().addingTimeInterval(0.1))
         }
+        captureDiagnostics("command-timeout", waitingFor: command)
         XCTFail("No debug response to \(command)", file: file, line: line)
         return ""
     }
