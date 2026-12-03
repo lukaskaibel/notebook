@@ -162,17 +162,18 @@ private struct CalendarDayCell: View {
             Text(cell.date, format: .dateTime.day())
                 .font(.system(size: 11, weight: cell.isToday ? .semibold : .regular).monospacedDigit())
                 .foregroundStyle(color)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                // In the middle of the cell, so in the middle of the ring drawn around it; the dot hangs below as an
-                // overlay, so marking a day with something due doesn't push the number up.
-                .overlay(alignment: .bottom) {
+                // The dot hangs from the number, 1.5 pt under its baseline, so it keeps the same distance to the
+                // digits however wide the inspector is. An overlay, so it doesn't push the number up: the number
+                // stays in the middle of the cell, and so of the ring drawn around it.
+                .overlay(alignment: Alignment(horizontal: .center, vertical: .lastTextBaseline)) {
                     if count > 0 {
                         Circle()
                             .fill(Color.accentColor)
                             .frame(width: 4, height: 4)
-                            .padding(.bottom, 4)
+                            .alignmentGuide(.lastTextBaseline) { $0[.top] - 1.5 }
                     }
                 }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .contentShape(.rect)
         }
         .buttonStyle(.plain)

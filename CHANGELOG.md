@@ -35,9 +35,6 @@ versions follow [semantic versioning](https://semver.org).
   stay inside the window.
 - On iPhone and iPad, a folder chosen in the picker that isn't there any more, or is in an app that wants you to sign in
   first, says so, rather than that its app gives other apps only single files.
-- On the Mac, the picked day in the month beside To-dos has its number in the middle of the ring around it. The dot
-  that marks a day with an open to-do or a reminder sat stacked under the number, which lifted it above the ring's
-  centre.
 
 ## [1.4.0] – not released yet
 
