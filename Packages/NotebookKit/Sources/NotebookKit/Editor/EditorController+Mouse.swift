@@ -28,7 +28,7 @@ extension EditorController {
         #endif
         let origin = textOrigin
         // The level tag in the margin next to the heading the caret is on.
-        if let (_, marker) = headingMarkLevel,
+        if point.x < origin.x, let (_, marker) = headingMarkLevel,
            let rect = layoutManager.headingMarkRect(at: marker.location, origin: origin), rect.insetBy(dx: -4, dy: -4).contains(point) {
             return .headingLevel(line: document.lineIndex(containing: marker.location))
         }
@@ -39,7 +39,7 @@ extension EditorController {
         guard rect.insetBy(dx: -1, dy: -2).contains(local) else { return nil }
         let index = layoutManager.characterIndexForGlyph(at: glyph)
 
-        if layoutManager.propertyForGlyph(at: glyph).contains(.controlCharacter), let object = layoutManager.object(at: index) {
+        if layoutManager.propertyForGlyph(at: glyph) == .controlCharacter, let object = layoutManager.object(at: index) {
             let range = object.range(at: index)
             switch object.kind {
             case .checkbox:

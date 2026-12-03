@@ -47,6 +47,41 @@ final class TableGridTests: XCTestCase {
         XCTAssertEqual(h.text, source)
     }
 
+    func testCentredAndRightColumnsKeepTheirWidthsAndCarets() throws {
+        let rows = "| Left | Middle | Right |\n| %@ | %@ | %@ |\n| a | b | c |\n| שלום |  |  |"
+        func drawing(_ source: String) throws -> (model: TableModel, rect: NSRect) {
+            let h = EditorHarness(source)
+            h.caret(h.range(of: "| a").location + 2)
+            return try XCTUnwrap(h.editor.gridDrawing(try XCTUnwrap(grid(h))))
+        }
+        let aligned = try drawing(String(format: rows, "---", ":---:", "---:"))
+        let plain = try drawing(String(format: rows, "---", "---", "---"))
+        // Measured with their paragraph style, the columns are as wide as without it.
+        XCTAssertEqual(aligned.model.layout(maxWidth: aligned.rect.width).columnWidths,
+                       plain.model.layout(maxWidth: plain.rect.width).columnWidths)
+
+        let model = aligned.model, rect = aligned.rect
+        let middle = try XCTUnwrap(model.cellFrame(row: 2, column: 1, in: rect))
+        let right = try XCTUnwrap(model.textFrame(row: 2, column: 2, in: rect))
+        // An empty cell's caret waits where its first letter will appear: in the middle, or at the right.
+        XCTAssertEqual(try XCTUnwrap(model.caretRect(row: 3, column: 1, at: 0, in: rect)).minX, middle.midX, accuracy: 1)
+        XCTAssertEqual(try XCTUnwrap(model.caretRect(row: 3, column: 2, at: 0, in: rect)).minX, right.maxX, accuracy: 1)
+        // Around a letter, the caret stays at the letter: "b" in the middle, "c" at the right.
+        let before = try XCTUnwrap(model.caretRect(row: 2, column: 1, at: 0, in: rect)).minX
+        let after = try XCTUnwrap(model.caretRect(row: 2, column: 1, at: 1, in: rect)).minX
+        XCTAssertLessThan(before, middle.midX)
+        XCTAssertGreaterThan(after, middle.midX)
+        XCTAssertLessThan(after - before, 12)
+        XCTAssertEqual(try XCTUnwrap(model.caretRect(row: 2, column: 2, at: 1, in: rect)).minX, right.maxX, accuracy: 1)
+        // A click right of "b" puts the caret after it.
+        XCTAssertEqual(model.offset(row: 2, column: 1, at: CGPoint(x: after + 10, y: middle.midY), in: rect), 1)
+        // Hebrew in a left-aligned column starts at the right, its first letter's caret right of its last.
+        let hebrew = try XCTUnwrap(model.textFrame(row: 3, column: 0, in: rect))
+        let first = try XCTUnwrap(model.caretRect(row: 3, column: 0, at: 0, in: rect)).minX
+        XCTAssertEqual(first, hebrew.maxX, accuracy: 1)
+        XCTAssertGreaterThan(first, try XCTUnwrap(model.caretRect(row: 3, column: 0, at: 4, in: rect)).minX)
+    }
+
     func testTypingGoesIntoTheCellAndAPipeStaysInIt() {
         let h = EditorHarness(Self.table)
         h.caret(h.range(of: "Doing").upperBound)

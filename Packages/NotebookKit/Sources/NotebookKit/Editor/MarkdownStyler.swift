@@ -78,24 +78,8 @@ enum MarkdownStyler {
         styleLineContents(s, text: text, doc: doc, index: index, env: env)
         // AsciiDoc's paragraphs read as one, whatever their lines: the breaks inside them are laid out as spaces.
         let line = doc.lines[index]
-        protectMarkupGlyphs(s, in: line.range)
         if doc.isSoftBreak(after: index, in: text), line.fullRange.upperBound <= s.length {
             s.addAttribute(.notebookSoftBreak, value: true, range: NSRange(location: line.range.upperBound, length: line.breakLength))
-        }
-    }
-
-    /// Keep hidden syntax and custom object glyphs from being mirrored by TextKit in RTL runs.
-    private static func protectMarkupGlyphs(_ storage: NSTextStorage, in range: NSRange) {
-        guard range.length > 0, range.upperBound <= storage.length else { return }
-        let direction = [NSWritingDirection.leftToRight.rawValue | NSWritingDirectionFormatType.embedding.rawValue]
-        for key in [NSAttributedString.Key.notebookHidden, .notebookObject] {
-            var runs: [NSRange] = []
-            storage.enumerateAttribute(key, in: range) { value, run, _ in
-                if value != nil { runs.append(run) }
-            }
-            for run in runs {
-                storage.addAttribute(.writingDirection, value: direction, range: run)
-            }
         }
     }
 

@@ -381,7 +381,7 @@ final class TableModel {
                       width: layout.columnWidths[column], height: layout.rowHeights[row])
     }
 
-    /// Where a cell's text is drawn: inside its padding, moved over as its column is aligned.
+    /// Where a cell's text is drawn: inside its padding. The cell's paragraph style lines it up in there (`aligned`).
     func textFrame(row: Int, column: Int, in rect: CGRect) -> CGRect? {
         guard let cell = cellFrame(row: row, column: column, in: rect) else { return nil }
         let width = max(10, cell.width - Self.padding.width * 2)
@@ -396,7 +396,14 @@ final class TableModel {
             let length = text.length
             let place = min(max(0, offset), length)
             guard length > 0 else {
-                return Self.caret(x: frame.minX, baseline: frame.minY + layout.defaultBaselineOffsetFor(fallback), font: fallback)
+                // No letters to go by: the caret waits where the first one will appear, as its column is aligned.
+                var x = frame.minX
+                switch alignments[safe: column] ?? .leading {
+                case .center: x = frame.midX
+                case .trailing: x = frame.maxX
+                case .leading: break
+                }
+                return Self.caret(x: x, baseline: frame.minY + layout.defaultBaselineOffsetFor(fallback), font: fallback)
             }
             let character = place < length ? place : length - 1
             let glyph = layout.glyphIndexForCharacter(at: character)
