@@ -65,6 +65,7 @@ struct InspectorPanel: View {
 /// The inspector: the note's headings, the one you are reading selected, and how long the note is.
 struct OutlinePanel: View {
     let workspace: Workspace
+    @Environment(\.layoutDirection) private var layoutDirection
     /// In a sheet titled "Outline", the list doesn't say it again.
     var showsHeader = true
 
@@ -92,12 +93,18 @@ struct OutlinePanel: View {
                     Section {
                         Text(workspace.currentTitle)
                             .fontWeight(.medium)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .multilineTextAlignment(.leading)
+                            .environment(\.layoutDirection, OutlineTextDirection.direction(of: workspace.currentTitle, fallback: layoutDirection))
                             .tag(-1)
                             .id(-1)
                         ForEach(workspace.outline) { heading in
                             Text(heading.title)
                                 .lineLimit(2)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .multilineTextAlignment(.leading)
                                 .padding(.leading, CGFloat(heading.level - base + 1) * 12)
+                                .environment(\.layoutDirection, OutlineTextDirection.direction(of: heading.title, fallback: layoutDirection))
                                 .tag(heading.id)
                                 .id(heading.id)
                         }
