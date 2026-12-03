@@ -21,6 +21,8 @@ versions follow [semantic versioning](https://semver.org).
 
 ### Fixed
 
+- In tables, the caret in Hebrew or Arabic text sits at the letter you click, and at the start of a word on its
+  right, also beside vowel points and emoji.
 - In the outline, a title or heading in Hebrew or Arabic lines up on the right and is indented from there, while
   English ones stay on the left, also within one note.
 - On iPhone and iPad, a folder chosen with Choose a Folder or Open Folder shows its notes again. Since 1.3.0 Notebook
