@@ -48,6 +48,13 @@ extension EditorController {
            removal.location == 0 || isBlank(line(at: removal.location - 1)) {
             removal.length += line(at: removal.upperBound).length
         }
+        move(markdown, removing: removal, toParagraphAt: location)
+    }
+
+    /// Takes a stretch of the note out and puts its Markdown in as a paragraph of its own where it was dropped, in one
+    /// change.
+    private func move(_ markdown: String, removing removal: NSRange, toParagraphAt location: Int) {
+        let text = nsText
         let (target, inserted, lead) = paragraph(of: markdown, droppedAt: location)
         guard target < removal.location || target > removal.upperBound else { return }
 
@@ -78,10 +85,14 @@ extension EditorController {
     /// A picture dragged elsewhere in its note with Option held: a copy goes where moving it would have taken it.
     func copyObject(_ range: NSRange, to location: Int) {
         guard range.upperBound <= storage.length else { return }
-        let markdown = nsText.substring(with: range)
+        insertParagraph(nsText.substring(with: range), droppedAt: location, actionName: "Copy")
+    }
+
+    /// Puts Markdown in as a paragraph of its own, before or after the line or block it was dropped on.
+    func insertParagraph(_ markdown: String, droppedAt location: Int, actionName: String) {
         let (target, inserted, lead) = paragraph(of: markdown, droppedAt: location)
         replace(NSRange(location: target, length: 0), with: inserted,
-                select: NSRange(location: target + lead, length: (markdown as NSString).length), actionName: "Copy")
+                select: NSRange(location: target + lead, length: (markdown as NSString).length), actionName: actionName)
         selectionChanged()
     }
 
@@ -147,6 +158,12 @@ extension EditorController {
         return lineTextEnd(lines)
     }
 
+    /// Whether a place is next to a picture, table or diagram drawn in place of its Markdown, or in that Markdown: text
+    /// dropped there gets a paragraph of its own, as in a table's last line it would become part of the row.
+    func isBesideObject(_ index: Int) -> Bool {
+        dropLines(at: index).object != nil
+    }
+
     /// Where a line's text ends, before its line break.
     private func lineTextEnd(_ line: NSRange) -> Int {
         line.upperBound - (line.length > 0 && nsText.character(at: line.upperBound - 1) == 10 ? 1 : 0)
@@ -165,6 +182,11 @@ extension EditorController {
         let text = nsText
         guard range.upperBound <= text.length, location <= text.length, location < range.location || location > range.upperBound else { return }
         let markdown = text.substring(with: range)
+        if isBesideObject(location) {
+            let paragraph = markdown.trimmingCharacters(in: .newlines)
+            if !paragraph.isEmpty { move(paragraph, removing: range, toParagraphAt: location) }
+            return
+        }
         if location < range.location {
             let between = text.substring(with: NSRange(location: location, length: range.location - location))
             replace(NSRange(location: location, length: range.upperBound - location), with: markdown + between,
@@ -283,6 +305,20 @@ extension EditorController {
     /// Text of this note dragged within it, which AppKit moves.
     func isOwnTextDrag(_ info: NSDraggingInfo) -> Bool {
         info.draggingSource as? NSTextView === textView
+    }
+
+    /// Text of this note dropped next to a table or picture: AppKit would put it in the hidden Markdown under the
+    /// pointer. Returns false for a drop anywhere else, which AppKit does itself.
+    func dropOwnText(_ info: NSDraggingInfo, at index: Int) -> Bool {
+        guard isOwnTextDrag(info), textView.isEditable, textView.selectedRanges.count == 1, selection.length > 0,
+              isBesideObject(index) else { return false }
+        if info.draggingSourceOperationMask.contains(.move) {
+            moveText(selection, to: index)
+        } else {
+            let markdown = nsText.substring(with: selection).trimmingCharacters(in: .newlines)
+            if !markdown.isEmpty { insertParagraph(markdown, droppedAt: index, actionName: "Copy") }
+        }
+        return true
     }
 
     // MARK: Drop caret

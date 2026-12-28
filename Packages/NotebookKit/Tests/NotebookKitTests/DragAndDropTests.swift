@@ -250,6 +250,91 @@ final class DragAndDropTests: XCTestCase {
         XCTAssertEqual(h.textView.dropCaret.frame, try ownCaret(h, at: blank))
     }
 
+    // MARK: - Text dropped next to a table or picture
+
+    private static let table = "| Day | Area |\n| --- | --- |\n| 1 | Fushimi |\n| 2 | Nara |"
+    private static let tableNote = "First line\n\n\(table)\n\nLast line"
+
+    func testTextFromAnotherAppDroppedNextToATableGoesAfterIt() throws {
+        let h = EditorHarness(Self.tableNote)
+        XCTAssertTrue(h.textView.performDragOperation(textDrop(h, "words", at: try besideTable(h))))
+        XCTAssertEqual(h.text, "First line\n\n\(Self.table)\n\nwords\n\nLast line")
+        h.textView.undoManager?.undo()
+        XCTAssertEqual(h.text, Self.tableNote, "one undo takes it back")
+    }
+
+    func testTextOfTheNoteDroppedNextToATableMovesAfterIt() throws {
+        let h = EditorHarness(Self.tableNote)
+        h.select(h.range(of: "First "))
+        let drop = textDrop(h, "First ", at: try besideTable(h), source: h.textView)
+        _ = h.textView.draggingEntered(drop)
+        XCTAssertTrue(h.textView.performDragOperation(drop))
+        XCTAssertEqual(h.text, "line\n\n\(Self.table)\n\nFirst \n\nLast line")
+        h.textView.undoManager?.undo()
+        XCTAssertEqual(h.text, Self.tableNote, "one undo puts it back")
+    }
+
+    func testTextMovedNextToATableStaysOnceTheDragEnds() throws {
+        let h = EditorHarness(Self.tableNote)
+        h.select(h.range(of: "First "))
+        let drop = textDrop(h, "First ", at: try besideTable(h), source: h.textView)
+        XCTAssertTrue(h.textView.performDragOperation(drop))
+        let moved = h.text
+        h.textView.draggingSession(NSDraggingSession(), endedAt: .zero, operation: .move)
+        XCTAssertEqual(h.text, moved, "AppKit has nothing left to take out")
+    }
+
+    func testOptionDraggingTextNextToATableCopiesIt() throws {
+        let h = EditorHarness(Self.tableNote)
+        h.select(h.range(of: "First"))
+        XCTAssertTrue(h.textView.performDragOperation(textDrop(h, "First", at: try besideTable(h), source: h.textView, mask: .copy)))
+        XCTAssertEqual(h.text, "First line\n\n\(Self.table)\n\nFirst\n\nLast line")
+    }
+
+    func testTextDroppedAtTheStartOfATableGoesBeforeIt() throws {
+        let h = EditorHarness(Self.tableNote)
+        let box = try XCTUnwrap(h.editor.layoutManager.blockObjectRect(at: h.range(of: "| Day").location, origin: h.textView.textContainerOrigin))
+        let start = NSPoint(x: box.minX - 3, y: box.minY + 5)
+        let drop = textDrop(h, "words", at: start)
+        XCTAssertEqual(h.editor.dropCaretIndex(for: drop), h.range(of: "| Day").location)
+        XCTAssertTrue(h.textView.performDragOperation(drop))
+        XCTAssertEqual(h.text, "First line\n\nwords\n\n\(Self.table)\n\nLast line")
+    }
+
+    func testTextDroppedNextToATableAtTheEndOfTheNoteGoesAfterIt() throws {
+        let h = EditorHarness("First line\n\n\(Self.table)")
+        XCTAssertTrue(h.textView.performDragOperation(textDrop(h, "two\nlines\n", at: try besideTable(h))))
+        XCTAssertEqual(h.text, "First line\n\n\(Self.table)\n\ntwo\nlines\n")
+    }
+
+    func testTextDroppedNextToAPictureGoesAfterIt() throws {
+        let h = EditorHarness(note)
+        let box = try XCTUnwrap(h.editor.layoutManager.blockObjectRect(at: h.range(of: picture).location, origin: h.textView.textContainerOrigin))
+        XCTAssertTrue(h.textView.performDragOperation(textDrop(h, "words", at: NSPoint(x: box.maxX - 2, y: box.midY))))
+        XCTAssertEqual(h.text, "First line\n\n\(picture)\n\nwords\n\nSecond line\n\nThird line")
+    }
+
+    func testTextFromAnotherNoteDroppedNextToATableGoesAfterIt() throws {
+        let h = EditorHarness(Self.tableNote)
+        let item = NSPasteboardItem()
+        item.setData(try JSONSerialization.data(withJSONObject: ["markdown": "**words**", "folder": h.folder.path]), forType: EditorController.fragmentType)
+        let drop = FakeDrop(pasteboard: Self.pasteboard(with: [item]), source: nil, location: h.textView.convert(try besideTable(h), to: nil),
+                            window: h.window, mask: .copy)
+        XCTAssertTrue(h.textView.performDragOperation(drop))
+        XCTAssertEqual(h.text, "First line\n\n\(Self.table)\n\n**words**\n\nLast line")
+    }
+
+    /// Where the pointer is right of the table.
+    private func besideTable(_ h: EditorHarness) throws -> NSPoint {
+        let box = try XCTUnwrap(h.editor.layoutManager.blockObjectRect(at: h.range(of: "| Day").location, origin: h.textView.textContainerOrigin))
+        return NSPoint(x: box.maxX + 30, y: box.maxY - 5)
+    }
+
+    private func textDrop(_ h: EditorHarness, _ text: String, at point: NSPoint, source: Any? = nil, mask: NSDragOperation? = nil) -> FakeDrop {
+        FakeDrop(pasteboard: Self.pasteboard(with: [text as NSString]), source: source, location: h.textView.convert(point, to: nil),
+                 window: h.window, mask: mask ?? (source == nil ? .copy : [.move, .copy, .generic]))
+    }
+
     // MARK: - Dropping in another note
 
     func testAPictureDroppedInAnotherNoteIsCopiedOnALineOfItsOwn() throws {
