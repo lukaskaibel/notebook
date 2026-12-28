@@ -21,6 +21,8 @@ versions follow [semantic versioning](https://semver.org).
 
 ### Fixed
 
+- On the Mac, text dropped next to a table, picture or file card goes in as a paragraph of its own, before or after it.
+  It used to end up in the table's last row, or in its first when it was dragged from the same note.
 - In tables, the caret in Hebrew or Arabic text sits at the letter you click, and at the start of a word on its
   right, also beside vowel points and emoji.
 - In the outline, a title or heading in Hebrew or Arabic lines up on the right and is indented from there, while

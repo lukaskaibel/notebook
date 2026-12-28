@@ -81,7 +81,7 @@ extension EditorController {
         let fragment = pasteboard.data(forType: Self.fragmentType).flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: String] }?["markdown"]
         if pasteIntoGrid(pasteboard.string(forType: .string) ?? fragment, at: target) { return true }
 
-        if let data = pasteboard.data(forType: Self.fragmentType), pasteFragment(data, at: target) { return true }
+        if let data = pasteboard.data(forType: Self.fragmentType), pasteFragment(data, at: target, dropped: index != nil) { return true }
 
         // Files from the Finder or the sidebar, or copied with Copy File. Dropped with Option held, the Mac's key for a
         // copy, files of the locations are copied in rather than linked.
@@ -105,7 +105,7 @@ extension EditorController {
         }
 
         if let string = pasteboard.string(forType: .string) {
-            pasteText(string, at: target)
+            pasteText(string, at: target, dropped: index != nil)
             return true
         }
         return false
@@ -163,7 +163,7 @@ extension EditorController {
 
     /// Copied in Notebook: Markdown, with its pictures copied along when it goes to a note in another folder. A picture
     /// or file by itself goes on lines of its own.
-    func pasteFragment(_ data: Data, at target: NSRange) -> Bool {
+    func pasteFragment(_ data: Data, at target: NSRange, dropped: Bool = false) -> Bool {
         guard let fragment = try? JSONSerialization.jsonObject(with: data) as? [String: String], let markdown = fragment["markdown"] else { return false }
         let source = fragment["folder"].flatMap { $0.isEmpty ? nil : URL(fileURLWithPath: $0) }
         let adjusted = copyAssets(in: markdown, from: source)
@@ -171,7 +171,7 @@ extension EditorController {
             insertOnOwnLines(adjusted, at: target)
             return true
         }
-        if pasteDocument(adjusted, at: target) { return true }
+        if pasteDocument(adjusted, at: target) || (dropped && insertBesideObject(adjusted, at: target)) { return true }
         replace(target, with: adjusted, select: NSRange(location: target.location + (adjusted as NSString).length, length: 0), actionName: "Paste")
         return true
     }
@@ -254,9 +254,9 @@ extension EditorController {
     }
 
     /// Plain text, with its line breaks made Unix ones.
-    func pasteText(_ string: String, at target: NSRange) {
+    func pasteText(_ string: String, at target: NSRange, dropped: Bool = false) {
         let normalized = string.replacingOccurrences(of: "\r\n", with: "\n").replacingOccurrences(of: "\r", with: "\n")
-        if pasteDocument(normalized, at: target) { return }
+        if pasteDocument(normalized, at: target) || (dropped && insertBesideObject(normalized, at: target)) { return }
         // A link pasted over selected text links that text.
         let trimmed = normalized.trimmingCharacters(in: .whitespacesAndNewlines)
         if target.length > 0, !trimmed.contains(" "), let url = URL(string: trimmed), let scheme = url.scheme, ["http", "https", "mailto"].contains(scheme),
@@ -267,6 +267,14 @@ extension EditorController {
             return
         }
         replace(target, with: normalized, select: NSRange(location: target.location + (normalized as NSString).length, length: 0), actionName: "Paste")
+    }
+
+    /// Text dropped next to a table or picture goes in as a paragraph of its own. Returns false anywhere else.
+    private func insertBesideObject(_ markdown: String, at target: NSRange) -> Bool {
+        let paragraph = markdown.trimmingCharacters(in: .newlines)
+        guard target.length == 0, !paragraph.isEmpty, isBesideObject(target.location) else { return false }
+        insertParagraph(paragraph, droppedAt: target.location, actionName: "Paste")
+        return true
     }
 
     /// Puts Markdown for a picture or file on lines of its own.

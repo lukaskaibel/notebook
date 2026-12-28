@@ -366,9 +366,9 @@ final class MarkdownTextView: NSTextView {
     override func performDragOperation(_ sender: NSDraggingInfo) -> Bool {
         controller?.hideDropCaret()
         let index = dropIndex(for: sender)
-        // A picture dragged within the note is moved by the editor; text dragged within it is AppKit's; files and
-        // pictures from elsewhere are the editor's.
-        if controller?.dropObject(sender, at: index) == true { return true }
+        // A picture dragged within the note is moved by the editor; text dragged within it is AppKit's, except next to a
+        // table or picture; files and pictures from elsewhere are the editor's.
+        if controller?.dropObject(sender, at: index) == true || controller?.dropOwnText(sender, at: index) == true { return true }
         if sender.draggingSource as? NSTextView !== self, controller?.paste(from: sender.draggingPasteboard, at: index) == true {
             return true
         }
