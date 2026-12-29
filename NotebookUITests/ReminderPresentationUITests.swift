@@ -4,6 +4,8 @@ import XCTest
 /// on the phone; opening its reminder must preserve both levels of presentation.
 final class ReminderPresentationUITests: XCTestCase {
     private var app: XCUIApplication!
+    private let libraryName = "ReminderPresentation-\(UUID().uuidString)"
+    private var cleanupNote: String?
     private let commands = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("reminder-presentation-\(UUID().uuidString).txt")
 
     override func setUp() {
@@ -12,6 +14,9 @@ final class ReminderPresentationUITests: XCTestCase {
     }
 
     override func tearDown() {
+        if let note = cleanupNote, app?.state == .runningForeground {
+            remote("unremind " + note)
+        }
         app?.terminate()
         try? FileManager.default.removeItem(at: commands)
         try? FileManager.default.removeItem(at: commands.appendingPathExtension("log"))
@@ -48,7 +53,7 @@ final class ReminderPresentationUITests: XCTestCase {
         XCTAssertTrue(reminder.waitForExistence(timeout: 10))
         XCTAssertTrue(reminder.isHittable, "Saving returns to the outline.")
         let stored = remote("reminders")
-        let saved = stored.split(separator: "\n").first { $0.contains("Kyoto trip.md ->") }
+        let saved = currentReminder(in: stored)
         XCTAssertNotNil(saved, stored)
         XCTAssertTrue(saved?.lowercased().contains("tomorrow") == true, stored)
 
@@ -59,6 +64,80 @@ final class ReminderPresentationUITests: XCTestCase {
         capture("nested-outline-saved-reminder")
         app.buttons["Cancel"].tap()
         XCTAssertTrue(reminder.isHittable)
+        clearTestReminder()
+    }
+
+    func testNotesListReminderCanBeCancelledSavedAndReopened() throws {
+        try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad)
+        XCUIDevice.shared.orientation = .landscapeLeft
+        try launch()
+        remote("sidebar")
+
+        // Scope the lookup to the notes list so the editor's title cannot satisfy it.
+        let list = app.collectionViews.firstMatch
+        XCTAssertTrue(list.waitForExistence(timeout: 10), app.debugDescription)
+        let row = list.descendants(matching: .any).matching(NSPredicate(
+            format: "label == %@ OR label BEGINSWITH %@", "Kyoto trip", "Kyoto trip, reminder "
+        )).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 10), app.debugDescription)
+        XCTAssertTrue(row.isHittable, app.debugDescription)
+
+        func openFromList() {
+            row.press(forDuration: 1)
+            let entry = app.buttons["Remind Me…"].firstMatch
+            XCTAssertTrue(entry.waitForExistence(timeout: 10), app.debugDescription)
+            XCTAssertTrue(entry.isHittable, app.debugDescription)
+            entry.tap()
+        }
+
+        openFromList()
+        verifyForm()
+        capture("notes-list-reminder-cancel")
+        app.buttons["Cancel"].tap()
+        XCTAssertTrue(row.waitForExistence(timeout: 10), app.debugDescription)
+        XCTAssertNil(currentReminder(in: remote("reminders")),
+                       "Cancelling from the notes list must not create a reminder.")
+
+        openFromList()
+        verifyForm()
+        let timeField = app.textFields.matching(NSPredicate(
+            format: "placeholderValue == %@", "Type a time, such as Friday evening"
+        )).firstMatch
+        timeField.tap()
+        timeField.typeText("tomorrow at 9")
+        let save = app.buttons["Remind Me"].firstMatch
+        XCTAssertTrue(save.isEnabled && save.isHittable, app.debugDescription)
+        save.tap()
+        let stored = remote("reminders")
+        let saved = currentReminder(in: stored)
+        XCTAssertNotNil(saved, stored)
+        XCTAssertTrue(saved?.lowercased().contains("tomorrow") == true, stored)
+        XCTAssertTrue(row.waitForExistence(timeout: 10), app.debugDescription)
+        XCTAssertTrue(row.isHittable, "Saving returns to the notes list.")
+
+        openFromList()
+        let change = app.buttons["Change"].firstMatch
+        XCTAssertTrue(change.waitForExistence(timeout: 10), app.debugDescription)
+        XCTAssertTrue(change.isHittable, app.debugDescription)
+        XCTAssertTrue(app.windows.firstMatch.frame.insetBy(dx: -1, dy: -1).contains(change.frame))
+        capture("notes-list-reminder-reopened")
+        app.buttons["Cancel"].tap()
+        XCTAssertTrue(row.isHittable, app.debugDescription)
+        clearTestReminder()
+    }
+
+    private func currentReminder(in log: String) -> Substring? {
+        log.split(separator: "\n").first {
+            $0.contains("Kyoto trip.md ->") && $0.contains("/" + libraryName + "/") &&
+                $0.hasSuffix("/Travel/Kyoto trip.md")
+        }
+    }
+
+    private func clearTestReminder() {
+        guard let note = cleanupNote else { return }
+        remote("unremind " + note)
+        XCTAssertNil(currentReminder(in: remote("reminders")), "The test must leave no reminder in its own library.")
+        cleanupNote = nil
     }
 
     private func inspector() throws {
@@ -101,13 +180,14 @@ final class ReminderPresentationUITests: XCTestCase {
         try Data().write(to: commands)
         app = XCUIApplication()
         app.terminate()
-        app.launchArguments = ["-NotebookLibrary", "~/Documents/ReminderPresentation-\(UUID().uuidString)",
+        app.launchArguments = ["-NotebookLibrary", "~/Documents/\(libraryName)",
                                "-NotebookLibraryName", "Library", "-NotebookDemo", "YES", "-NotebookTips", "hide", "-showsOutline", "NO",
                                "-AppleLanguages", "(en)", "-AppleLocale", "en_US",
                                "-debugCommandFile", commands.path]
         app.launch()
         waitForReady(timeout: 45)
         remote("open Travel/Kyoto trip.md")
+        cleanupNote = "Travel/Kyoto trip.md"
         remote("wait 1")
     }
 
